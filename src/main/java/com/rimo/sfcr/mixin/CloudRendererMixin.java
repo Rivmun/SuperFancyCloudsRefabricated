@@ -13,13 +13,14 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-//? if > 26.2 {
-import com.llamalad7.mixinextras.sugar.Local;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+//~ if 26.3 '.blaze3d' -> '.renderpearl.api'
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+//? if = 26.3 {
+/*import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.client.renderer.oit.OitStage;
+*///? }
 import com.rimo.sfcr.core.Renderer;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
-//? }
 
 import static com.rimo.sfcr.Client.RENDERER;
 import static com.rimo.sfcr.Common.CONFIG;
@@ -62,18 +63,25 @@ public abstract class CloudRendererMixin {
 		ci.cancel();
 	}
 
-	//? if > 26.2 {
-	@ModifyArg(method = "render(Lnet/minecraft/client/CloudStatus;Lcom/mojang/renderpearl/api/commands/RenderPass;)V", at = @At(
+	//? if > 26.3 {
+	@ModifyArg(method = "render(Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/blaze3d/pipeline/RenderPipeline;)V", at = @At(
+			value = "INVOKE",
+			target = "Lcom/mojang/blaze3d/systems/RenderSystem;getCompiledPipeline(Lcom/mojang/blaze3d/pipeline/RenderPipeline;Lcom/mojang/renderpearl/api/pipeline/RenderPassLayout$Subpass;)Lcom/mojang/renderpearl/api/pipeline/CompiledRenderPipeline;"
+	), require = 1)
+	//? } elif > 26.2 {
+	/*@ModifyArg(method = "render(Lnet/minecraft/client/CloudStatus;Lcom/mojang/renderpearl/api/commands/RenderPass;)V", at = @At(
 			value = "INVOKE",
 			target = "Lnet/minecraft/client/renderer/CloudRenderer;render(Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;)V"
 	), require = 1)
+	*///? }
 	private RenderPipeline sfcr$modifyClassicRenderPipeline(RenderPipeline pipeline) {
 		if (! CONFIG.isEnableRender())
 			return pipeline;
 		return CONFIG.isEnableBottomDim() ? Renderer.SUPER_FANCY_CLOUDS : Renderer.SUPER_FANCY_CLOUDS_NOTHICKNESS;
 	}
 
-	@ModifyArg(method = "renderOit", at = @At(
+	//? if 26.3 {
+	/*@ModifyArg(method = "renderOit", at = @At(
 			value = "INVOKE",
 			target = "Lnet/minecraft/client/renderer/CloudRenderer;render(Lcom/mojang/renderpearl/api/commands/RenderPass;Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;)V"
 	), require = 1)
@@ -82,5 +90,5 @@ public abstract class CloudRendererMixin {
 			return renderPipeline;
 		return (CONFIG.isEnableBottomDim() ? Renderer.OIT_CLOUDS : Renderer.OIT_CLOUD_NOTHICKNESS).getPipeline(stage);
 	}
-	//? }
+	*///? }
 }

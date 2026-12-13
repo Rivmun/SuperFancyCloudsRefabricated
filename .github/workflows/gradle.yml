@@ -11,7 +11,7 @@ jobs:
   merged:
     strategy:
       matrix:
-        mc: ["26.1", "26.2", "26.3"]
+        mc: ["26.1", "26.2", "26.3", "26.4"]
         # 25 = Current Java LTS & minimum supported by Minecraft
         java: [25]
         os: [ubuntu-latest]

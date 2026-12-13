@@ -2,7 +2,7 @@
 # merge-all.ps1 -- one-click Forgix merge build for all deobfuscated MC versions
 #
 # Usage:
-#   .\merge-all.ps1                 # merge all mergeable versions (26.1 / 26.2 / 26.3)
+#   .\merge-all.ps1                 # merge all mergeable versions (26.1 - 26.4)
 #   .\merge-all.ps1 26.3            # merge only the given version
 #   .\merge-all.ps1 26.2 26.3       # merge the given subset
 #
@@ -17,7 +17,7 @@ param([string[]]$Versions)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 
-$Mergeable = @('26.1', '26.2', '26.3')
+$Mergeable = @('26.1', '26.2', '26.3', '26.4')
 $targets = if ($Versions) { $Versions } else { $Mergeable }
 
 foreach ($v in $targets) {

@@ -37,6 +37,7 @@ tasks.named<ProcessResources>("processResources") {
         // insert version-specific mixins
         this["ServerLevelAccessor"] = "\"ServerLevelAccessor\","
         this["clientlevel_mixin"] = ""
+        this["renderPipelinesMixin"] = if (sc.current.parsed < "26.4") "\"RenderPipelinesMixin\"," else ""
     }
 
     filesMatching(listOf("META-INF/neoforge.mods.toml", "${prop("mod.id")}.mixins.json")) {

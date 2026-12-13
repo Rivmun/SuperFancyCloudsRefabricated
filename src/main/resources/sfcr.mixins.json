@@ -13,7 +13,7 @@
     "CloudRendererMixin",
     "DebugScreenEntriesMixin",
     "OptionsMixin",
-    "RenderPipelinesMixin",
+    ${renderPipelinesMixin}
     "ValueProbeMixin",
     ${clientlevel_mixin}
     "extra.LeavesBlockMixin",

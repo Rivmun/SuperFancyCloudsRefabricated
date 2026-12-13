@@ -7,7 +7,7 @@ on:
         description: 'input MC versions (mergeable: 26.1,26.2,26.3; 1.21.11 auto-splits into fabric+neoforge, or push a single loader via 1.21.11-fabric / 1.21.11-neoforge)'
         required: true
         type: string
-        default: '26.3'
+        default: '26.4'
 
 jobs:
   prepare-matrix:

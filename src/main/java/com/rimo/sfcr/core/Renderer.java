@@ -2,6 +2,9 @@ package com.rimo.sfcr.core;
 
 import com.mojang.blaze3d.buffers.Std140Builder;
 import com.mojang.blaze3d.systems.RenderSystem;
+//? if > 26.3 {
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+//? }
 //~ if > 26.2 '.blaze3d' -> '.renderpearl.api'
 import com.mojang.renderpearl.api.pipeline.*;
 //? if < 26.3 {
@@ -11,8 +14,9 @@ import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.textures.GpuTextureView;
 *///? } else {
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
-import net.minecraft.client.renderer.oit.OitPipelineSet;
 //? }
+//? if = 26.3
+//import net.minecraft.client.renderer.oit.OitPipelineSet;
 //? if < 26.2 {
 /*import com.mojang.blaze3d.textures.TextureFormat;
 import com.mojang.blaze3d.shaders.UniformType;
@@ -29,7 +33,8 @@ import com.rimo.sfcr.VersionUtil;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MappableRingBuffer;
-import net.minecraft.client.renderer.RenderPipelines;
+//~ if > 26.3 '.renderer' -> '.renderer.pipeline'
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
 import net.minecraft.core.Direction;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
@@ -85,32 +90,39 @@ public class Renderer {
 		this.cloudGrid = renderer.cloudGrid;
 	}
 
+	// Copy vanilla clouds pipeline builder chain in here...
 	@SuppressWarnings("RedundantArrayCreation")
 	private static RenderPipeline createCustomRenderPipeline(boolean hasThick) {
-		return RenderPipeline.builder(new RenderPipeline.Snippet[]{RenderPipeline
-						.builder(new RenderPipeline.Snippet[]{RenderPipelines.MATRICES_FOG_SNIPPET})
-						.withVertexShader(getVshPath(hasThick))  //use our own .vsh
-						//~ if > 26.2 'rendertype_clouds' -> 'clouds'
-						.withFragmentShader("core/clouds")
-						//? if = 1.21.11 {
-						/*.withBlend(BlendFunction.TRANSLUCENT)
-						*///? } else {
-						.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-						//? }
-						//? if < 26.2 {
-						/*.withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.QUADS)
-						.withUniform("CloudInfo", UniformType.UNIFORM_BUFFER)
-						.withUniform("CloudFaces",UniformType.TEXEL_BUFFER, TextureFormat.RED8I)
-						*///? } else {
-						.withPrimitiveTopology(PrimitiveTopology.QUADS)
-						.withBindGroupLayout(BindGroupLayouts.CLOUD_INFO)
-						//? }
-						//? if > 1.21.11
-						.withDepthStencilState(DepthStencilState.DEFAULT)
-						.buildSnippet()
-				})
-				.withLocation("pipeline/clouds")
-				.build();
+		return RenderPipeline.builder(new RenderPipeline.Snippet[]{
+			//~ if >26.3 'MATRICES_FOG_SNIPPET' -> 'GLOBALS_SNIPPET'
+			RenderPipelines.GLOBALS_SNIPPET
+		})
+		.withVertexShader(getVshPath(hasThick))  //use our own .vsh
+		//~ if > 26.2 'rendertype_clouds' -> 'clouds'
+		.withFragmentShader("core/clouds")
+		//? if = 1.21.11 {
+		/*.withBlend(BlendFunction.TRANSLUCENT)
+		*///? } else {
+		.withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+		//? }
+		//? if < 26.2 {
+		/*.withVertexFormat(DefaultVertexFormat.EMPTY, VertexFormat.Mode.QUADS)
+		.withUniform("CloudInfo", UniformType.UNIFORM_BUFFER)
+		.withUniform("CloudFaces",UniformType.TEXEL_BUFFER, TextureFormat.RED8I)
+		*///? } else {
+		.withPrimitiveTopology(PrimitiveTopology.QUADS)
+		//? if > 26.3 {
+		.withBindGroupLayout(BindGroupLayouts.PROJECTION)
+		.withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+		.withBindGroupLayout(BindGroupLayouts.FOG)
+		//? }
+		.withBindGroupLayout(BindGroupLayouts.CLOUD_INFO)
+		//? }
+		//? if > 1.21.11
+		.withDepthStencilState(DepthStencilState.DEFAULT)
+		// .withCull() in vanilla use to always show flat clouds (they're single face and must not be culled). It's useless to us.
+		.withLocation("pipeline/clouds")
+		.build();
 	}
 
 	private static String getVshPath(boolean hasThick) {
@@ -119,8 +131,8 @@ public class Renderer {
 				"core/rendertype_superfancyclouds_nth";
 	}
 
-	//? if > 26.2 {
-	public static final OitPipelineSet OIT_CLOUDS = createCustomOITRenderPipeline(true);
+	//? if = 26.3 {
+	/*public static final OitPipelineSet OIT_CLOUDS = createCustomOITRenderPipeline(true);
 	public static final OitPipelineSet OIT_CLOUD_NOTHICKNESS = createCustomOITRenderPipeline(false);
 	@SuppressWarnings("RedundantArrayCreation")
 	private static OitPipelineSet createCustomOITRenderPipeline(boolean hasThick) {
@@ -140,7 +152,7 @@ public class Renderer {
 				.withDepthBoundsModifier((depthBounds) -> depthBounds.withDepthStencilState(DepthStencilState.DEFAULT))
 				.build();
 	}
-	//? }
+	*///? }
 
 	private final int[] pos = new int[3];
 

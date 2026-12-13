@@ -1,4 +1,5 @@
-package com.rimo.sfcr.mixin;
+//? if <26.4 {
+/*package com.rimo.sfcr.mixin;
 
 //~ if > 26.2 '.blaze3d' -> '.renderpearl.api'
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
@@ -28,3 +29,4 @@ public abstract class RenderPipelinesMixin {
 		//? }
 	}
 }
+*///? }

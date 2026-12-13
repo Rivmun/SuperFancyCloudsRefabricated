@@ -10,7 +10,6 @@ import com.seibel.distanthorizons.api.objects.render.DhApiRenderableBoxGroupShad
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MappableRingBuffer;
 import net.minecraft.core.Direction;
-import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
@@ -177,7 +176,7 @@ public class RendererDHCompat extends Renderer {
 				continue;  // jump inner cells
 
 			Vec3 newColor = color.scale(enableBottomDim ?
-					Mth.clamp((255 - thickness * 8) / 255f, 0f, 1f) :
+					java.lang.Math.clamp((255 - thickness * 8) / 255f, 0f, 1f) :
 					1F
 			);
 			buildExtrudedCell(group, xOffset, y, zOffset, cellState, newColor, alpha);

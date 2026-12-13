@@ -1,5 +1,5 @@
 plugins {
-    id("dev.architectury.loom-no-remap") version "1.14-SNAPSHOT"
+    id("dev.architectury.loom-no-remap") version "1.17-SNAPSHOT"
 }
 
 val minecraft = property("deps.minecraft") as String
@@ -46,6 +46,7 @@ tasks.named<ProcessResources>("processResources") {
         // insert version-specific mixins
         this["ServerLevelAccessor"] = ""
         this["clientlevel_mixin"] = if (sc.current.parsed < "26.2") "" else "\"extra.ClientLevelMixin\","
+        this["renderPipelinesMixin"] = if (sc.current.parsed < "26.4") "\"RenderPipelinesMixin\"," else ""
     }
 
     filesMatching(listOf("META-INF/neoforge.mods.toml", "${prop("mod.id")}.mixins.json")) {

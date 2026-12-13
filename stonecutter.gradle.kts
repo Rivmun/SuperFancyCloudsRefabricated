@@ -4,7 +4,7 @@ plugins {
     // Forgix：合并同一 MC 版本、不同 loader 的产物 https://plugins.gradle.org/plugin/io.github.pacifistmc.forgix
     id("io.github.pacifistmc.forgix") version "2.0.0"
 }
-stonecutter active "26.3-fabric"
+stonecutter active "26.4-fabric"
 
 stonecutter parameters {
     constants.match(node.metadata.project.substringAfterLast('-'), "fabric", "neoforge")
@@ -40,14 +40,14 @@ val modVersion = tomlGlobalProp("mod.version")
 // 用 -Pforgix.mc=26.3 指定要合并哪个 MC 版本；未指定则回落 Stonecutter active 前缀，再回落 26.3
 val targetMc: String = (findProperty("forgix.mc") as String?)
     ?: (findProperty("stonecutter.node") as String?)?.substringBefore('-')
-    ?: "26.3"
+    ?: "26.4"
 
 // 每个 MC 版本参与合并的 loader 集合，必须与 settings.gradle.kts 中 mc(...) 声明一致
 // 仅无混淆的 26.x 参与合并；1.21.11 尚未去混淆（fabric 侧仍 remap 回 intermediary，字节必然分裂，
 // 合并无收益且孪生类名破坏第三方兼容），维持每-loader-单独产物，不参与 Forgix 流程
 val loadersFor: (String) -> List<String> = { mc ->
     when (mc) {
-        "26.3", "26.2", "26.1" -> listOf("fabric", "neoforge")
+        "26.4", "26.3", "26.2", "26.1" -> listOf("fabric", "neoforge")
         "1.21.11" -> error("1.21.11 尚未去混淆，不参与 Forgix 合并；请直接构建 :1.21.11-fabric / :1.21.11-neoforge")
         else -> error("未在 settings.gradle.kts 中登记的 MC 版本: $mc")
     }

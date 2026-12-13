@@ -1,7 +1,7 @@
 package com.rimo.sfcr.mixin.iris;
 
-//~ if > 26.2 '.blaze3d' -> '.renderpearl.api'
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+//~ if 26.3 '.blaze3d' -> '.renderpearl.api'
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.rimo.sfcr.core.Renderer;
 import it.unimi.dsi.fastutil.Function;
 import net.irisshaders.iris.pipeline.IrisPipelines;
@@ -15,7 +15,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(IrisPipelines.class)
 public abstract class IrisPipelinesMixin {
-	@Shadow private static void assignToMain(RenderPipeline pipeline, Function<IrisRenderingPipeline, ShaderKey> o) {}
+	//~ if >26.3 'o)' -> 'o, ShaderKey... alternatives)'
+	@Shadow private static void assignToMain(RenderPipeline pipeline, Function<IrisRenderingPipeline, ShaderKey> o, ShaderKey... alternatives) {}
 
 	@Inject(method = "<clinit>", at = @At("RETURN"))
 	private static void sfcr$registerCustomPipelines(CallbackInfo ci) {

@@ -45,12 +45,12 @@ public class Client {
 	public static void onLevelChanged(Level level) {
 		if (level == null)
 			return;
-		Sampler sampler = Renderer.sampler.setLevel(level);   //always refresh level reference.
+		Sampler sampler = Renderer.sampler.set(level);   //always refresh level reference.
 		String dimensionName = level.dimension().identifier().toString();
 		if (! hasServer || ! CONFIG.isEnableServer()) {  //if not sfcr server or disabled server config, read config by client itself.
 			isCustomDimensionConfig = CONFIG.load(dimensionName);
 			isConfigHasBeenOverride = false;
-			sampler.setConfig(CONFIG);
+			sampler.set(CONFIG);
 		}
 		if (seasonHandler != null)
 			Renderer.sampler.setDensityBySeason(seasonHandler.getSeasonDensityPercent(level));
@@ -106,7 +106,7 @@ public class Client {
 			if (CONFIG.isEnableDebug())
 				LOGGER.info("{} receive dimension name '{}'", MOD_ID, name);
 		}
-		Renderer.sampler.setSeed(seed).setConfig(CONFIG);
+		Renderer.sampler.set(seed, CONFIG);
 	}
 
 	public static void handleWeatherPayload(WeatherPayload payload) {
@@ -146,7 +146,7 @@ public class Client {
 				Class.forName("net.irisshaders.iris.Iris").getDeclaredMethod("reload").invoke(null);
 			} catch (Exception ignore) {}
 		}
-		Renderer.sampler.setConfig(CONFIG);
+		Renderer.sampler.set(CONFIG);
 		RENDERER.markForResampling();
 	}
 

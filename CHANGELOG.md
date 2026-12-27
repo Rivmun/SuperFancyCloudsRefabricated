@@ -1,3 +1,7 @@
+# pending
+- Refactor sampler to fix NCNR logically function get weird result causing by concurrent violation.
+  - Now NCNR logically function no longer 'experimental'.
+
 # 2.9.5.3
 - Fix a indexOutOfBound crash when move into cloudLayer.
 - Improved culling performance (but still less efficiency).

@@ -200,21 +200,14 @@ public class Renderer {
 		if (Minecraft.getInstance().player == null)
 			return null;
 
-		int gridWidth = renderRange * 2 + 1;
-		boolean[][][] grid = new boolean[gridWidth][gridWidth][CONFIG.getCloudLayerThickness()];
-		int sx = x - renderRange;  //make gridX/gridZ offsets to center of cloudGrid
-		int sz = z - renderRange;
-		float densityByWeather = DATA.densityByWeather;
-		float densityByBiome = DATA.densityByBiome;
-
-		for(int cx = 0; cx < grid.length; cx++) {
-			for(int cz = 0; cz < grid.length; cz++) {
-				for (int cy = 0; cy < grid[0][0].length; cy++) {
-					grid[cx][cz][cy] = sampler.isGridHasCloud(sx + cx, cy, sz + cz, densityByWeather, densityByBiome);
-				}
-			}
-		}
-		return new CloudGrid(grid, x, z);
+		return new CloudGrid(sampler.getGrid(
+				x - renderRange,
+				z - renderRange,
+				renderRange * 2 + 1,
+				CONFIG.getCloudLayerThickness(),
+				DATA.densityByWeather,
+				DATA.densityByBiome
+		), x, z);
 	}
 
 	//thread-ify invoke is a better way to reduce lag.

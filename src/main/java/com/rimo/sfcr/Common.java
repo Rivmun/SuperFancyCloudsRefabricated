@@ -179,10 +179,10 @@ public class Common {
 		return DIMENSION_CACHE.compute(name, (key, existing) -> {
 			if (existing == null) {
 				long seed = getSeed(level);
-				Sampler sampler = new Sampler().setSeed(seed).setLevel(level).setConfig(config);
+				Sampler sampler = new Sampler().set(seed, level, config);
 				return new DimensionData(seed, configJson, sampler);
 			} else {
-				existing.sampler.setConfig(config).setLevel(level);
+				existing.sampler.set(config, level);
 				return new DimensionData(existing.seed(), configJson, existing.sampler());
 			}
 		});
@@ -219,7 +219,7 @@ public class Common {
 	public static void setDimensionConfigJson(String dimensionName, String configJson) {
 		try {
 			DIMENSION_CACHE.computeIfPresent(dimensionName, (key, existing) -> {
-				existing.sampler.setConfig(new SharedConfig().fromString(configJson));
+				existing.sampler.set(new SharedConfig().fromString(configJson));
 				return new DimensionData(existing.seed, configJson, existing.sampler());
 			});
 		} catch (JsonSyntaxException ignored) {}

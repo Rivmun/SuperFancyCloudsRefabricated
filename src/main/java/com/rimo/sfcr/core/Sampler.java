@@ -1,19 +1,23 @@
 package com.rimo.sfcr.core;
 
 import com.rimo.sfcr.Common;
+import com.rimo.sfcr.config.Config;
 import com.rimo.sfcr.config.SharedConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.synth.SimplexNoise;
-import net.minecraft.core.Holder;
 import net.minecraft.util.RandomSource;
 import org.jetbrains.annotations.Nullable;
 
-import static com.rimo.sfcr.Common.CONFIG;
+import java.util.List;
+
 import static com.rimo.sfcr.Common.DATA;
 
 /**
@@ -21,180 +25,343 @@ import static com.rimo.sfcr.Common.DATA;
  * @since 1.9 / 2.2
  */
 public class Sampler {
-	protected Level level;
-	private SimplexNoise cloudNoise;
-	private int cloudThick;
-	private int cloudBlockSize;
-	private float cloudHeight;
-	private boolean isEnableDynamic;
-	protected boolean isBiomeByChunk;
-	private boolean isEnableTerrainDodge;
-	private int steps;
-	private float threshold;
-	private float reduction;
-	private float densityBySeason = 1F;
+	private volatile Snapshot state = new Snapshot(
+			null,
+			null,
+			9,
+			12,
+			192.33F,
+			true,
+			false,
+			true,
+			2,
+			1.3f,
+			1.5f,
+			List.copyOf(SharedConfig.DEF_BIOME_FILTER_LIST),
+			60,
+			90,
+			0,
+			0.7F,
+			25,
+			31,
+			false,
+			1F
+	);
 
-	public Sampler setSeed(long seed) {
-		cloudNoise = new SimplexNoise(RandomSource.create(seed));
+	/**
+	 * Data snapshot for sampling calculation, to prevent concurrent violation.<br>
+	 * It contains some pure calculator who just access the cache data, and sampling core.
+	 */
+	private record Snapshot(
+			Level level,
+			SimplexNoise cloudNoise,
+			int cloudThick,
+			int cloudBlockSize,
+			float cloudHeight,
+			boolean enableDynamic,
+			boolean biomeByChunk,
+			boolean terrainDodge,
+			int steps,
+			float threshold,
+			float reduction,
+			List<String> biomeFilterList,
+			int snowDensity,
+			int rainDensity,
+			int noneDensity,
+			float densityAtNight,
+			int cloudDensityPercent,
+			int cloudRenderDistance,
+			boolean biomeUseLoadedChunk,
+			float densityBySeason
+	) {
+
+		Snapshot rebuild(@Nullable Long seed, @Nullable Level newLevel, @Nullable SharedConfig config, @Nullable Float seasonPercent) {
+			return new Snapshot(
+					newLevel == null ? level() : newLevel,
+					seed == null ? cloudNoise() : new SimplexNoise(RandomSource.create(seed)),
+					config == null ? cloudThick() : config.getCloudLayerThickness(),
+					config == null ? cloudBlockSize() : config.getCloudBlockSize(),
+					config == null ? cloudHeight() : 192.33F + config.getCloudHeight(),
+					config == null ? enableDynamic() : config.isEnableDynamic(),
+					config == null ? biomeByChunk() : config.isBiomeDensityByChunk(),
+					config == null ? terrainDodge() : config.isEnableTerrainDodge(),
+					config == null ? steps() : config.getSampleSteps(),
+					config == null ? threshold() : config.getDensityThreshold(),
+					config == null ? reduction() : config.getThresholdMaxReduction(),
+					config == null ? biomeFilterList() : List.copyOf(config.getBiomeFilterList()),
+					config == null ? snowDensity() : config.getSnowDensity(),
+					config == null ? rainDensity() : config.getRainDensity(),
+					config == null ? noneDensity() : config.getNoneDensity(),
+					config == null ? densityAtNight() : config.getDensityAtNight(),
+					config == null ? cloudDensityPercent() : config.getCloudDensityPercent(),
+					config == null ? cloudRenderDistance() : config.getCloudRenderDistance(),
+					config == null ? biomeUseLoadedChunk()
+							: config instanceof Config && ((Config) config).isBiomeUseLoadedChunk(),
+					seasonPercent == null ? densityBySeason() : seasonPercent / 100F
+			);
+		}
+
+		@Nullable GridPos transformToGridPos(double x, double y, double z) {
+			if (level() == null)
+				return null;
+			return new GridPos(
+					(int) Math.floor((x + level().getGameTime() * 0.03F) / cloudBlockSize()),
+					(int) ((y - cloudHeight()) / cloudBlockSize() * 2),
+					(int) Math.floor(z / cloudBlockSize() + 0.33F)
+			);
+		}
+
+		float thresholdFormula(float weather, float biome) {
+			return threshold() - reduction() * weather * biome;
+		}
+
+		boolean isFilterListHasBiome(Holder<Biome> biome) {
+			if (biomeFilterList().contains(biome.unwrapKey().orElse(Biomes.THE_VOID).identifier().toString()))
+				return true;
+			for (TagKey<Biome> tag : biome.tags().toList()) {
+				if (biomeFilterList().contains("#" + tag.location().toString()))
+					return true;
+			}
+			return false;
+		}
+
+		float getDownfall(Biome.Precipitation precipitation) {
+			if (precipitation.equals(Biome.Precipitation.SNOW))
+				return snowDensity() / 100f;
+			if (precipitation.equals(Biome.Precipitation.RAIN))
+				return rainDensity() / 100f;
+			return noneDensity() / 100f;
+		}
+
+		float getDensityMultiplier(long worldTime, float densityBySeason) {
+			float m = 1F;
+			float time = (worldTime % 24000L);
+			if (time > 13000F || time < 1000F) {  // decreased density at night
+				float remapTime = (time < 1000F ? time + 11000F : time - 13000F) / 12000F;
+				float curveFactor = (float) Math.pow(4 * remapTime * (1 - remapTime), 0.5);  //smooth it...
+				m = 1 - curveFactor * (1 - densityAtNight());
+			}
+			return m * densityBySeason;
+		}
+
+		float getBiomeDensityOrDefault(BlockPos pos, float defaultDensityByBiome) {
+			if (pos == null || level() == null)
+				return defaultDensityByBiome;
+			Holder<Biome> biome = level().getBiome(pos);
+			if (isFilterListHasBiome(biome))
+				return defaultDensityByBiome;
+			return getDownfall(biome.value().getPrecipitationAt(pos, level().getSeaLevel()));
+		}
+
+		private static final float baseFreq = 0.05f;
+		private static final float baseTimeFactor = 0.01f;
+
+		private static final float l1Freq = 0.09f;
+		private static final float l1TimeFactor = 0.02f;
+
+		private static final float l2Freq = 0.001f;
+		private static final float l2TimeFactor = 0.1f;
+
+		//~ if > 26.2 '.getValue' -> '.get' {
+		double getCloudSample(double timeOffset, double cx, double cy, double cz) {
+			SimplexNoise cloudNoise = cloudNoise();
+			double cloudVal = cloudNoise.get(
+					(cx + (timeOffset * baseTimeFactor)) * baseFreq,
+					(cy - (timeOffset * baseTimeFactor * 2)) * baseFreq,
+					cz * baseFreq
+			);
+			if (steps() > 1) {
+				double cloudVal1 = cloudNoise.get(
+						(cx + (timeOffset * l1TimeFactor)) * l1Freq,
+						(cy - (timeOffset * l1TimeFactor)) * l1Freq,
+						cz * l1Freq
+				);
+				double cloudVal2 = 1;
+				if (steps() > 2) {
+					cloudVal2 = cloudNoise.get(
+							(cx + (timeOffset * l2TimeFactor)) * l2Freq,
+							0,
+							cz * l2Freq
+					);
+					//Smooth floor function...
+					cloudVal2 *= 3;
+					cloudVal2 = (cloudVal2 - (Math.sin(Math.PI * 2 * cloudVal2) / (Math.PI * 2))) / 2.0f;		// (3*x-sin(2*3.1415926*3*x/(2*3.1415926)))/2
+				}
+				cloudVal = ((cloudVal + (cloudVal1 * 0.8f)) / 1.8f) * cloudVal2;
+			}
+			return cloudVal * remappedValue(1 - (cy + 1) / cloudThick());		//cloudVal ~ [-1, 2]
+		}
+		//~ }
+
+		static double remappedValue(double noise) {
+			return (Math.pow(Math.sin(Math.toRadians(((noise * 180) + 302) * 1.15)), 0.28) + noise - 0.5f) * 2;
+			// ((sin((((1-(x+1)/32)*180+302)*1.15)/3.1415926)^0.28)+(1-(x+1)/32)-0.5)*2, 32=height
+		}
+
+		double getCloudSampleProxy(double timeOffset, double cx, double cy, double cz, float densityByWeather) {
+			double sample = getCloudSample(timeOffset, cx, cy, cz);
+			if (level() != null && level().isRaining() && enableDynamic()) {  //make cloud top more continuous when rain
+				float clearDensity = cloudDensityPercent() / 100f + 1;
+				float currentDensity = densityByWeather + 1;
+				float cyMax = cloudThick();
+				final float MAX_ADD = 3F;
+				sample += Math.pow(cy / cyMax, 2) * Math.max((1 - clearDensity / Math.max(clearDensity, currentDensity)) * MAX_ADD, 0);
+			}
+			return sample;
+		}
+	}
+
+	private record GridPos(int x, int y, int z) {}
+
+	public synchronized Sampler setSeed(long seed) {
+		state = state.rebuild(seed, null, null, null);
 		return this;
 	}
 
-	public Sampler setLevel(Level level) {
-		this.level = level;
+	public synchronized Sampler set(Level level) {
+		state = state.rebuild(null, level, null, null);
 		return this;
 	}
 
-	public Sampler setConfig(SharedConfig config) {
-		cloudThick = config.getCloudLayerThickness();
-		cloudBlockSize = config.getCloudBlockSize();
-		cloudHeight = 192.33F + config.getCloudHeight();
-		isEnableDynamic = config.isEnableDynamic();
-		isBiomeByChunk = config.isBiomeDensityByChunk();
-		isEnableTerrainDodge = config.isEnableTerrainDodge();
-		steps = config.getSampleSteps();
-		threshold = config.getDensityThreshold();
-		reduction = config.getThresholdMaxReduction();
+	public synchronized Sampler set(SharedConfig config) {
+		state = state.rebuild(null, null, config, null);
 		return this;
 	}
 
-	public void setDensityBySeason(float percent) {
-		this.densityBySeason = percent / 100F;
+	public synchronized void setDensityBySeason(float percent) {
+		state = state.rebuild(null, null, null, percent);
 	}
 
-	private int[] transformToGridPos(double x, double y, double z) {
-		if (level == null)
-			return null;
-		return new int[]{
-				(int) Math.floor((x + level.getGameTime() * 0.03F) / cloudBlockSize),
-				(int) ((y - cloudHeight) / cloudBlockSize * 2),
-				(int) Math.floor(z / cloudBlockSize + 0.33F)
-		};
+	public synchronized Sampler set(long seed, Level level, SharedConfig config) {
+		state = state.rebuild(seed, level, config, null);
+		return this;
+	}
+
+	public synchronized Sampler set(SharedConfig config, Level level) {
+		state = state.rebuild(null, level, config, null);
+		return this;
+	}
+
+	public synchronized Sampler set(long seed, SharedConfig config) {
+		state = state.rebuild(seed, null, config, null);
+		return this;
 	}
 
 	public boolean isCloudCovered(double x, double y, double z) {
-		int[] pos = transformToGridPos(x, y, z);
-		if (pos == null)
+		Snapshot snapshot = state;
+		GridPos grid = snapshot.transformToGridPos(x, y, z);
+		if (grid == null)
 			return false;
-		for (int i = cloudThick - 1; i >= 0; i --) {
-			if (isGridHasCloud(pos[0], i, pos[2], Common.DATA.densityByWeather, Data.DEFAULT_BIOME_DENSITY))
-				return pos[1] <= i;
+		for (int i = snapshot.cloudThick() - 1; i >= 0; i--) {
+			if (isGridHasCloud(grid.x(), i, grid.z(), Common.DATA.densityByWeather, Data.DEFAULT_BIOME_DENSITY, snapshot))
+				return grid.y() <= i;
 		}
 		return false;
 	}
 
 	public boolean isCloud(double x, double y, double z) {
-		int[] pos = transformToGridPos(x, y, z);
-		if (pos == null)
+		Snapshot snapshot = state;
+		GridPos grid = snapshot.transformToGridPos(x, y, z);
+		if (grid == null)
 			return false;
-		if (pos[1] <= 0 || pos[1] > cloudThick)
+		if (grid.y() <= 0 || grid.y() > snapshot.cloudThick())
 			return false;
-		return isGridHasCloud(pos[0], pos[1], pos[2] - 1, DATA.densityByWeather, Data.DEFAULT_BIOME_DENSITY);
+		return isGridHasCloud(grid.x(), grid.y(), grid.z(), DATA.densityByWeather, Data.DEFAULT_BIOME_DENSITY, snapshot);
 	}
 
-	private float thresholdFormula(float threshold, float reduction, float weather, float biome) {
-		return threshold - reduction * weather * biome;
-	}
+	// Per-instance per-thread sampling cache to prevent concurrent violation makes sampling result inconsistence between client / server.
+	private final ThreadLocal<GridCache> gridCache = ThreadLocal.withInitial(GridCache::new);
+	private static final ThreadLocal<BlockPos.MutableBlockPos> TERRAIN_POS =
+			ThreadLocal.withInitial(BlockPos.MutableBlockPos::new);
 
-	private int oldBlockX;
-	private int oldBlockZ;
-	protected boolean isChunkLoaded;
-	private float densityMultiplier = 1F;
-	private double timeOffset = 0.0;
-	private float f = 0.5F;
+	private static final class GridCache {
+		int lastBlockX;
+		int lastBlockZ;
+		Snapshot lastSnapshot;
+		boolean chunkLoaded;
+		float densityMultiplier = 1F;
+		double timeOffset = 0.0;
+		float thresholdF = 0.5F;
+	}
 
 	/**
 	 * @see #isCloudCovered(double, double, double)
 	 * @see Renderer#getCloudGrid(int, int, int)
 	 */
-	boolean isGridHasCloud(int x, int y, int z, float densityByWeather, float densityByBiome) {
-		if (level == null || cloudNoise == null || Float.isNaN(cloudHeight))
+	boolean[][][] getGrid(int startX, int startZ, int width, int height, float densityByWeather, float densityByBiome) {
+		Snapshot snapshot = state;
+		boolean[][][] grid = new boolean[width][width][height];
+		for (int cx = 0; cx < width; cx++) {
+			for (int cz = 0; cz < width; cz++) {
+				for (int cy = 0; cy < height; cy++) {
+					grid[cx][cz][cy] = isGridHasCloud(startX + cx, cy, startZ + cz, densityByWeather, densityByBiome, snapshot);
+				}
+			}
+		}
+		return grid;
+	}
+
+	private boolean isGridHasCloud(int x, int y, int z, float densityByWeather, float densityByBiome, Snapshot snapshot) {
+		if (snapshot.level() == null || snapshot.cloudNoise() == null || Float.isNaN(snapshot.cloudHeight()))
 			return false;
+		Level level = snapshot.level();
 		long time = level.getGameTime();
 		int xOffsetNoDelta = (int) (time * 0.03F);  //remember the input x is grid pos that contains time offset, we must remove it when turns it to world pos.
-		int blockX = x * cloudBlockSize - xOffsetNoDelta;
-		int blockZ = z * cloudBlockSize;
+		int blockX = x * snapshot.cloudBlockSize() - xOffsetNoDelta;
+		int blockZ = z * snapshot.cloudBlockSize();
 
-		if (oldBlockX != blockX || oldBlockZ != blockZ) {
-			oldBlockX = blockX;
-			oldBlockZ = blockZ;
-			isChunkLoaded = level.hasChunk(blockX / 16, blockZ / 16);
+		GridCache cache = gridCache.get();
+		if (cache.lastBlockX != blockX || cache.lastBlockZ != blockZ || cache.lastSnapshot != snapshot) {
+			cache.lastBlockX = blockX;
+			cache.lastBlockZ = blockZ;
+			cache.lastSnapshot = snapshot;
+			cache.chunkLoaded = level.hasChunk(blockX / 16, blockZ / 16);
 
-			if (isEnableDynamic) {
-				densityMultiplier = getDensityMultiplier(time);
-				timeOffset = time / 20.0;
+			if (snapshot.enableDynamic()) {
+				cache.densityMultiplier = snapshot.getDensityMultiplier(time, snapshot.densityBySeason());
+				cache.timeOffset = time / 20.0;
 
-				if (isBiomeDetectByChunk()) {  // client/server side are different on biome detect.
-					BlockPos pos = findSuitableBlockPos(blockX, blockZ);
-					densityByBiome = getBiomeDensityOrDefault(pos, densityByBiome);
+				if (isBiomeDetectByChunk(snapshot, cache)) {  // client/server side are different on biome detect.
+					BlockPos pos = findSuitableBlockPos(blockX, blockZ, snapshot, cache);
+					densityByBiome = snapshot.getBiomeDensityOrDefault(pos, densityByBiome);
 				}
-				f = thresholdFormula(threshold, reduction, densityByWeather, densityByBiome);
+				cache.thresholdF = snapshot.thresholdFormula(densityByWeather, densityByBiome);
 			} else {
-				densityMultiplier = 1F;
-				timeOffset = 0.0;
-				f = threshold;
+				cache.densityMultiplier = 1F;
+				cache.timeOffset = 0.0;
+				cache.thresholdF = snapshot.threshold();
 			}
 		}
 
-		if (isEnableTerrainDodge && isChunkLoaded && ! level.isEmptyBlock(new BlockPos(
-				(int) (blockX + cloudBlockSize / 2F),
-				(int) (cloudHeight + (y + 0.5F) * cloudBlockSize / 2F),
-				(int) (blockZ + cloudBlockSize / 2F)
+		if (snapshot.terrainDodge() && cache.chunkLoaded && !level.isEmptyBlock(TERRAIN_POS.get().set(
+				(int) (blockX + snapshot.cloudBlockSize() / 2F),
+				(int) (snapshot.cloudHeight() + (y + 0.5F) * snapshot.cloudBlockSize() / 2F),
+				(int) (blockZ + snapshot.cloudBlockSize() / 2F)
 		)))
 			return false;
 
-		return getCloudSampleProxy(timeOffset, steps, x, y, z) * densityMultiplier > f;
+		return snapshot.getCloudSampleProxy(cache.timeOffset, x, y, z, densityByWeather) * cache.densityMultiplier > cache.thresholdF;
 	}
 
-	protected boolean isBiomeDetectByChunk() {
-		return isBiomeByChunk && isChunkLoaded;
+	protected boolean isBiomeDetectByChunk(Snapshot snapshot, GridCache cache) {
+		return snapshot.biomeByChunk() && cache.chunkLoaded;
 	}
 
-	protected BlockPos findSuitableBlockPos(int blockX, int blockZ) {
-		int topY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, blockX, blockZ);
+	protected BlockPos findSuitableBlockPos(int blockX, int blockZ, Snapshot snapshot, GridCache cache) {
+		int topY = snapshot.level().getHeight(Heightmap.Types.MOTION_BLOCKING, blockX, blockZ);
 		return new BlockPos(blockX, topY, blockZ);
-	}
-
-	private float getBiomeDensityOrDefault(BlockPos pos, float defaultDensityByBiome) {
-		if (pos == null)
-			return defaultDensityByBiome;
-		Holder<Biome> biome = level.getBiome(pos);
-		if (CONFIG.isFilterListHasBiome(biome))
-			return defaultDensityByBiome;
-		return CONFIG.getDownfall(biome.value().getPrecipitationAt(pos, level.getSeaLevel()));
-	}
-
-	private float getDensityMultiplier(long worldTime) {
-		float m = 1F;
-		float time = (worldTime % 24000L);
-		if (time > 13000F || time < 1000F) {  // decreased density at night
-			float remapTime = (time < 1000F ? time + 11000F : time - 13000F) / 12000F;
-			float curveFactor = (float) Math.pow(4 * remapTime * (1 - remapTime), 0.5);  //smooth it...
-			m = 1 - curveFactor * (1 - CONFIG.getDensityAtNight());
-		}
-		return m * densityBySeason;
-	}
-
-	private double getCloudSampleProxy(double timeOffset, int steps, double cx, double cy, double cz) {
-		double sample = getCloudSample(timeOffset, steps, cx, cy, cz);
-		if (level.isRaining() && CONFIG.isEnableDynamic()) {  //make cloud top more continuous when rain
-			float clearDensity = CONFIG.getCloudDensityPercent() / 100f + 1;
-			float currentDensity = DATA.densityByWeather + 1;
-			float cyMax = CONFIG.getCloudLayerThickness();
-			final float MAX_ADD = 3F;
-			sample += Math.pow(cy / cyMax, 2) * Math.max((1 - clearDensity / Math.max(clearDensity, currentDensity)) * MAX_ADD, 0);
-		}
-		return sample;
 	}
 
 	public static class Client extends Sampler {
 		@Override
-		protected boolean isBiomeDetectByChunk() {  // if chunk unloaded, run only client and useLoadedChunk.
-			return isBiomeByChunk && (isChunkLoaded || CONFIG.isBiomeUseLoadedChunk());
+		protected boolean isBiomeDetectByChunk(Snapshot snapshot, GridCache cache) {  // if chunk unloaded, run only client and useLoadedChunk.
+			return snapshot.biomeByChunk() && (cache.chunkLoaded || snapshot.biomeUseLoadedChunk());
 		}
 
 		@Override
-		protected @Nullable BlockPos findSuitableBlockPos(int blockX, int blockZ) {
-			if (isChunkLoaded) {
+		protected @Nullable BlockPos findSuitableBlockPos(int blockX, int blockZ, Snapshot snapshot, GridCache cache) {
+			Level level = snapshot.level();
+			if (cache.chunkLoaded) {
 				int topY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, blockX, blockZ);
 				return new BlockPos(blockX, topY, blockZ);
 			}
@@ -213,7 +380,7 @@ public class Sampler {
 			double unitX = (cloudRelPosX / length) * -16;
 			double unitZ = (cloudRelPosZ / length) * -16;
 
-			int maxSteps = CONFIG.getCloudRenderDistance();
+			int maxSteps = snapshot.cloudRenderDistance();
 			while (maxSteps-- > 0 && cloudRelPosX * unitX + cloudRelPosZ * unitZ < 0) {
 				if (level.hasChunk((int) (cloudPosX / 16), (int) (cloudPosZ / 16))) {
 					int topY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) cloudPosX, (int) cloudPosZ);
@@ -228,50 +395,4 @@ public class Sampler {
 			return null;
 		}
 	}
-
-	/* - - - - - Sampler Core - - - - - */
-
-	private static final float baseFreq = 0.05f;
-	private static final float baseTimeFactor = 0.01f;
-
-	private static final float l1Freq = 0.09f;
-	private static final float l1TimeFactor = 0.02f;
-
-	private static final float l2Freq = 0.001f;
-	private static final float l2TimeFactor = 0.1f;
-
-	private double remappedValue(double noise) {
-		return (Math.pow(Math.sin(Math.toRadians(((noise * 180) + 302) * 1.15)), 0.28) + noise - 0.5f) * 2;
-		// ((sin((((1-(x+1)/32)*180+302)*1.15)/3.1415926)^0.28)+(1-(x+1)/32)-0.5)*2, 32=height
-	}
-
-	//~ if > 26.2 '.getValue' -> '.get' {
-	private double getCloudSample(double timeOffset, int steps, double cx, double cy, double cz) {
-		double cloudVal = cloudNoise.get(
-				(cx + (timeOffset * baseTimeFactor)) * baseFreq,
-				(cy - (timeOffset * baseTimeFactor * 2)) * baseFreq,
-				cz * baseFreq
-		);
-		if (steps > 1) {
-			double cloudVal1 = cloudNoise.get(
-					(cx + (timeOffset * l1TimeFactor)) * l1Freq,
-					(cy - (timeOffset * l1TimeFactor)) * l1Freq,
-					cz * l1Freq
-			);
-			double cloudVal2 = 1;
-			if (steps > 2) {
-				cloudVal2 = cloudNoise.get(
-						(cx + (timeOffset * l2TimeFactor)) * l2Freq,
-						0,
-						cz * l2Freq
-				);
-				//Smooth floor function...
-				cloudVal2 *= 3;
-				cloudVal2 = (cloudVal2 - (Math.sin(Math.PI * 2 * cloudVal2) / (Math.PI * 2))) / 2.0f;		// (3*x-sin(2*3.1415926*3*x/(2*3.1415926)))/2
-			}
-			cloudVal = ((cloudVal + (cloudVal1 * 0.8f)) / 1.8f) * cloudVal2;
-		}
-		return cloudVal * remappedValue(1 - (cy + 1) / cloudThick);		//cloudVal ~ [-1, 2]
-	}
-	//~ }
 }

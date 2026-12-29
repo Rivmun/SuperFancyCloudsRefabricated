@@ -125,17 +125,19 @@ public class DedicatedServer {
 	// allows server can get a new dimension config uploaded by player
 	public static void handleDimensionPayload(DimensionPayload payload, Player player) {
 		String name = payload.name();
-		String configJson = payload.sharedConfigJson();
-		long l = payload.seed();
+		SharedConfig config = payload.config();
 		if (! player.permissions().hasPermission(Permissions.COMMANDS_OWNER)) {  //check permission again
 			VersionUtil.sendMessage(player, "§4[SFCRe] Your permission is not enough to upload config!");
 			LOGGER.warn("{} was refuse a configJson uploaded by {} because his/her permission check was fail. But why he/she can use 'upload' command?",
 					MOD_ID, player.getName().getString());
 			return;
 		}
-		SharedConfig config = new SharedConfig();
+		if (config == null) {  // decode failed or no config carried - nothing to save
+			VersionUtil.sendMessage(player, "§4[SFCRe] You upload a config that server cannot read, please check your mod version!");
+			LOGGER.error("{} receive a broken config of {}, uploaded by {}", MOD_ID, name, player.getName().getString());
+			return;
+		}
 		try {
-			config.fromString(configJson);
 			config.save(name);
 			setDimensionConfigJson(name, configJson);
 			VersionUtil.sendMessage(player, "[SFCRe] Config was successful upload!");

@@ -86,20 +86,16 @@ public class Client {
 
 	public static void handleDimensionPayload(DimensionPayload payload) {
 		String name = payload.name();
-		String configJson = payload.sharedConfigJson();
+		SharedConfig config = payload.config();
 		long seed = payload.seed();
 		hasServer = true;
-		if (! configJson.isEmpty() && CONFIG.isEnableServer()) {
-			try {
-				CONFIG.fromString(configJson);
-				if (! Minecraft.getInstance().isLocalServer())  //singleplayer override itself? ur joking...
-					isConfigHasBeenOverride = true;
-				isCustomDimensionConfig = ! name.equals(Config.OVERWORLD);
-				if (CONFIG.isEnableDebug())
-					LOGGER.info("{} receive sharedConfig of '{}'", MOD_ID, name);
-			} catch (JsonSyntaxException e) {
-				LOGGER.error("{} cannot read config for {} which is received from server, please check your mod version!", MOD_ID, name);
-			}
+		if (config != null && CONFIG.isEnableServer()) {
+			CONFIG.set(config);
+			if (! Minecraft.getInstance().isLocalServer())  //singleplayer override itself? ur joking...
+				isConfigHasBeenOverride = true;
+			isCustomDimensionConfig = ! name.equals(Config.OVERWORLD);
+			if (CONFIG.isEnableDebug())
+				LOGGER.info("{} receive sharedConfig of '{}'", MOD_ID, name);
 		} else {
 			isCustomDimensionConfig = CONFIG.load(name);  //Client trying to load dimension config if server not send...
 			isConfigHasBeenOverride = false;
@@ -122,10 +118,9 @@ public class Client {
 		if (level == null)
 			return;
 		String name = level.dimension().identifier().toString();
-		String configJson = CONFIG.toString();
 		PLATFORM.sendToServer(new DimensionPayload(
 				name,
-				configJson,
+				new SharedConfig().set(CONFIG),
 				0L
 		));
 		if (CONFIG.isEnableDebug())

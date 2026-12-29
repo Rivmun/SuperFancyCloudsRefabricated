@@ -49,18 +49,30 @@ public class Common {
 	/**
 	 * Contains:<br>
 	 * 1.String dimensionName - use to load specific config, sent when player join at first time and dimension change. <br>
-	 * 2.@Emptyable String dimensionConfigJson - specific configJson which existing on server side when serverConfig is enabled<br>
+	 * 2.SharedConfig config - the dimension's dedicated shared config ({@code null} when there is no dedicated content)<br>
 	 * 3.Long seed - use to init sampler.
 	 */
-	public record DimensionPayload(String name, String sharedConfigJson, long seed) implements CustomPacketPayload {
+	public record DimensionPayload(String name, @Nullable SharedConfig config, long seed) implements CustomPacketPayload {
 		public static final Type<DimensionPayload> TYPE = new CustomPacketPayload.Type<>(VersionUtil.getId("dimension"));
 		public static final StreamCodec<FriendlyByteBuf, DimensionPayload> CODEC = StreamCodec.of(
 				((buf, value) -> {
 					buf.writeUtf(value.name);
-					buf.writeUtf(value.sharedConfigJson);
+					buf.writeUtf(value.config == null ? "" : value.config.toString());
 					buf.writeLong(value.seed);
 				}),
-				buf -> new DimensionPayload(buf.readUtf(), buf.readUtf(), buf.readLong())
+				buf -> {
+					String name = buf.readUtf();
+					String configJson = buf.readUtf();
+					long seed = buf.readLong();
+					if (! configJson.isEmpty()) {
+						try {
+							return new DimensionPayload(name, new SharedConfig().fromString(configJson), seed);
+						} catch (JsonSyntaxException e) {
+							LOGGER.error("{} cannot read sharedConfig sent for '{}'", MOD_ID, name);
+						}
+					}
+					return new DimensionPayload(name, null, seed);
+				}
 		);
 		@Override
 		public @NotNull Type<? extends CustomPacketPayload> type() {
@@ -155,7 +167,7 @@ public class Common {
 		DimensionData data = loadDimensionData(level);
 		PLATFORM.sendToPlayer(player, new DimensionPayload(
 				name,
-				data.configJson,
+				data.config() == null || data.config() == CONFIG ? null : data.config(),
 				data.seed
 		));
 		if (CONFIG.isEnableDebug())

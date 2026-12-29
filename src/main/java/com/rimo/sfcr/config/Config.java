@@ -82,7 +82,10 @@ public class Config extends SharedConfig {
 
 	@Override
 	protected void _load(BufferedReader reader, Path path) throws JsonSyntaxException {
-		set(GSON.fromJson(reader, Config.class));
+		Config parsed = GSON.fromJson(reader, Config.class);
+		if (parsed == null)
+			throw new JsonSyntaxException("input is empty!");
+		set(parsed);
 		if (isEnableDebug()) {
 			StackTraceElement[] stack = Thread.currentThread().getStackTrace();
 			StringBuilder str = new StringBuilder();

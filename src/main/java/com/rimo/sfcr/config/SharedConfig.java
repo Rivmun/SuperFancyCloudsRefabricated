@@ -15,6 +15,7 @@ import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -88,8 +89,8 @@ public class SharedConfig {
 		this.rainDensity                  = config.rainDensity;
 		this.noneDensity                  = config.noneDensity;
 		this.isBiomeDensityByChunk        = config.isBiomeDensityByChunk;
-		this.biomeFilterList              = config.biomeFilterList;
-		this.seasonDensityPercentMap      = config.seasonDensityPercentMap;
+		this.biomeFilterList              = new ArrayList<>(config.biomeFilterList);
+		this.seasonDensityPercentMap      = new ArrayList<>(config.seasonDensityPercentMap);
 	}
 
 	public boolean isEnableRender() {return isEnableRender;}
@@ -111,7 +112,7 @@ public class SharedConfig {
 	public int getRainDensity() {return rainDensity;}
 	public int getNoneDensity() {return noneDensity;}
 	public boolean isBiomeDensityByChunk() {return isBiomeDensityByChunk;}
-	public List<String> getBiomeFilterList() {return biomeFilterList;}
+	public List<String> getBiomeFilterList() {return new ArrayList<>(biomeFilterList);}
 	public int getCloudRenderDistance() {return cloudRenderDistance;}
 	public CloudRefreshSpeed getNormalRefreshSpeed() {return normalRefreshSpeed;}
 	public boolean isEnableTerrainDodge() {return enableTerrainDodge;}
@@ -119,7 +120,7 @@ public class SharedConfig {
 	public boolean isEnableBottomDim() {return this.enableBottomDim;}
 	public boolean isEnableDuskBlush() {return this.enableDuskBlush;}
 	public boolean isEnableCloudRain() {return isEnableCloudRain && isEnableRender;}
-	public List<String> getSeasonDensityPercentMap() {return seasonDensityPercentMap;}
+	public List<String> getSeasonDensityPercentMap() {return new ArrayList<>(seasonDensityPercentMap);}
 
 	public void setEnableRender(boolean isEnable) {
 		isEnableRender = isEnable;}
@@ -138,21 +139,25 @@ public class SharedConfig {
 	public void setRainDensityPercent(int density) {rainDensityPercent = density;}
 	public void setThunderDensityPercent(int density) {thunderDensityPercent = density;}
 	public void setDensityAtNight(float density) {this.densityAtNight = density;}
-	public void setDensityChangingSpeed(CloudRefreshSpeed speed) {densityChangingSpeed = speed;}
+	public void setDensityChangingSpeed(CloudRefreshSpeed speed) {if (speed == null) return; densityChangingSpeed = speed;}
 	public void setSnowDensity(int density) {snowDensity = density;}
 	public void setRainDensity(int density) {rainDensity = density;}
 	public void setNoneDensity(int density) {noneDensity = density;}
 	public void setBiomeDensityByChunk(boolean isEnable) {isBiomeDensityByChunk = isEnable;}
-	public void setBiomeFilterList(List<String> list) {biomeFilterList = list;}
+	public void setBiomeFilterList(List<String> list) {
+		if (list == null) return;
+		biomeFilterList = new ArrayList<>(list);
+	}
 	public void setCloudRenderDistance(int distance) {cloudRenderDistance = Math.min(distance, 192);}
-	public void setNormalRefreshSpeed(CloudRefreshSpeed speed) {normalRefreshSpeed = speed;}
-	public void setWeatherRefreshSpeed(CloudRefreshSpeed speed) {weatherRefreshSpeed = speed;}
+	public void setNormalRefreshSpeed(CloudRefreshSpeed speed) {if (speed == null) return; normalRefreshSpeed = speed;}
+	public void setWeatherRefreshSpeed(CloudRefreshSpeed speed) {if (speed == null) return; weatherRefreshSpeed = speed;}
 	public void setEnableTerrainDodge(boolean isEnable) {enableTerrainDodge = isEnable;}
 	public void setEnableBottomDim(boolean enableBottomDim) {this.enableBottomDim = enableBottomDim;}
 	public void setEnableDuskBlush(boolean enableDuskBlush) {this.enableDuskBlush = enableDuskBlush;}
 	public void setEnableCloudRain(boolean enableCloudRain) {this.isEnableCloudRain = enableCloudRain;}
 	public void setSeasonDensityPercentMap(List<String> list) {
-		this.seasonDensityPercentMap = list;
+		if (list == null || list.isEmpty()) return;
+		this.seasonDensityPercentMap = new ArrayList<>(list);
 		if (Common.seasonHandler != null)
 			Common.seasonHandler.setDensityMapFromString(list.get(0));
 	}
@@ -259,7 +264,10 @@ public class SharedConfig {
 	}
 
 	protected void _load(BufferedReader reader, Path path) throws JsonSyntaxException {
-		set(GSON.fromJson(reader, SharedConfig.class));
+		SharedConfig parsed = GSON.fromJson(reader, SharedConfig.class);
+		if (parsed == null)
+			throw new JsonSyntaxException("input is empty!");  // guard: empty/truncated file must not reach set(null)
+		set(parsed);
 	}
 
 	/**
@@ -269,13 +277,13 @@ public class SharedConfig {
 	public void save(String dimensionNamespace) {
 		Path path = getDimensionConfigPath(dimensionNamespace);
 		try {
+			String json = path == DEFAULT_PATH ? GSON.toJson(this) : GSON.toJson(this, SharedConfig.class);
 			Files.createDirectories(path.getParent());
 			try (BufferedWriter writer = Files.newBufferedWriter(path)) {
-				if (path != DEFAULT_PATH)
-					GSON.toJson(this, SharedConfig.class, writer);
-				else
-					GSON.toJson(this, writer);
+				writer.write(json);
 			}
+		} catch (JsonSyntaxException e) {
+			Common.LOGGER.error("{} failed to serialize config for {}: {}", MOD_ID, path.getFileName(), e);
 		} catch (IOException e) {
 			Common.LOGGER.error("{} failed to write config file: {}", MOD_ID, path.getFileName());
 		}

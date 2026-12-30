@@ -22,7 +22,7 @@ import net.minecraft.client.renderer.oit.OitStage;
 import com.rimo.sfcr.core.Renderer;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 
-import static com.rimo.sfcr.Client.RENDERER;
+import static com.rimo.sfcr.Client.renderer;
 import static com.rimo.sfcr.Common.CONFIG;
 
 @Mixin(CloudRenderer.class)
@@ -57,9 +57,9 @@ public abstract class CloudRendererMixin {
 			}
 		}
 
-		RENDERER.render(color, cloudHeight, cameraPos, cloudPhase, ubo, utb, renderRange, level);
+		renderer.render(color, cloudHeight, cameraPos, cloudPhase, ubo, utb, renderRange, level);
 		//? if > 26.2
-		quadCount = RENDERER.getQuadCount();
+		quadCount = renderer.getQuadCount();
 		ci.cancel();
 	}
 

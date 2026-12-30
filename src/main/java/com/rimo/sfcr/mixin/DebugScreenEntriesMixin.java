@@ -1,7 +1,7 @@
 package com.rimo.sfcr.mixin;
 
+import com.rimo.sfcr.api.ApiDebug;
 import com.rimo.sfcr.Client;
-import com.rimo.sfcr.Common;
 import com.rimo.sfcr.VersionUtil;
 import net.minecraft.client.gui.components.debug.DebugScreenEntries;
 import net.minecraft.client.gui.components.debug.DebugScreenEntry;
@@ -22,8 +22,8 @@ import net.minecraft.resources.ResourceKey;
 //? } else
 //import org.spongepowered.asm.mixin.Shadow;
 
-import static com.rimo.sfcr.Client.RENDERER;
-import static com.rimo.sfcr.Common.DATA;
+import static com.rimo.sfcr.Client.renderer;
+import static com.rimo.sfcr.Common.DENSITY_DATA;
 
 @Mixin(DebugScreenEntries.class)
 public class DebugScreenEntriesMixin {
@@ -39,9 +39,9 @@ public class DebugScreenEntriesMixin {
 		// (Client/RENDERER/DATA) are not pulled in during the early bootstrap phase,
 		// before loader entrypoints have assigned PlatformUtil.PLATFORM.
 		Registry.register(registry, sfcr$KEY, (displayer, level, levelChunk, levelChunk2) -> displayer.addToGroup(sfcr$GROUP, List.of(
-				RENDERER.getDebugString(),
-				DATA.getDebugString(),
-				Common.getDebugString(),
+				renderer.getDebugString(),
+				DENSITY_DATA.getDebugString(),
+				ApiDebug.getDebugString(),
 				Client.getDebugString()
 		)));
 	}
@@ -52,9 +52,9 @@ public class DebugScreenEntriesMixin {
 	private static void sfcr$registerDebugEntry(CallbackInfo ci) {
 		register(sfcr$ID, (displayer, level, levelChunk, levelChunk2) -> {
 			displayer.addToGroup(sfcr$ID, List.of(
-					RENDERER.getDebugString(),
-					DATA.getDebugString(),
-					Common.getDebugString(),
+					renderer.getDebugString(),
+					DENSITY_DATA.getDebugString(),
+					ApiDebug.getDebugString(),
 					Client.getDebugString()
 			));
 		});

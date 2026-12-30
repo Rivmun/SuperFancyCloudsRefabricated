@@ -1,10 +1,14 @@
 //? if neoforge {
 /*package com.rimo.sfcr.loaders.neoforge;
 
+import com.rimo.sfcr.api.SfcrApi;
 import com.rimo.sfcr.Client;
 import com.rimo.sfcr.Common;
 import com.rimo.sfcr.DedicatedServer;
 import com.rimo.sfcr.PlatformUtil;
+import com.rimo.sfcr.network.DimensionPayload;
+import com.rimo.sfcr.network.UploadRequestPayload;
+import com.rimo.sfcr.network.WeatherPayload;
 import com.rimo.sfcr.config.ConfigScreen;
 import com.rimo.sfcr.config.MissingConfigLibScreen;
 import net.minecraft.client.Minecraft;
@@ -72,50 +76,52 @@ public class Platform {
 				return "cloth_config";
 			}
 		};
+		SfcrApi.getInstance();
+		Common.init();
 	}
 	@SubscribeEvent
 	public static void registerPayloadType(RegisterPayloadHandlersEvent event) {
 		final PayloadRegistrar registrar = event.registrar("1");
-		registrar.commonToClient(Common.WeatherPayload.TYPE, Common.WeatherPayload.CODEC);
-		registrar.commonToClient(Common.UploadRequestPayload.TYPE, Common.UploadRequestPayload.CODEC);
+		registrar.commonToClient(WeatherPayload.TYPE, WeatherPayload.CODEC);
+		registrar.commonToClient(UploadRequestPayload.TYPE, UploadRequestPayload.CODEC);
 	}
 	@SubscribeEvent
 	public static void onLevelLoad(LevelEvent.Load event) {
 		if (event.getLevel() instanceof ServerLevel serverLevel)  //this event invoked both on client/server, we must ensure it only runs on server
-			Common.addDimensionData(serverLevel);
+			Common.DIMENSION.addDimensionData(serverLevel);
 	}
 	@SubscribeEvent
 	public static void onLevelUnload(LevelEvent.Unload event) {
 		if (event.getLevel() instanceof ServerLevel serverLevel)
-			Common.removeDimensionData(serverLevel);
+			Common.DIMENSION.removeDimensionData(serverLevel);
 	}
 	@SubscribeEvent
 	public static void onTick(ServerTickEvent.Post event) {
-		Common.onTick(event.getServer());
+		Common.EVENT.onTick(event.getServer());
 	}
 	@SubscribeEvent
 	public static void onLevelTick(LevelTickEvent.Post event) {
 		if (event.getLevel() instanceof ServerLevel serverLevel)
-			Common.onLevelTick(serverLevel);
+			Common.EVENT.onLevelTick(serverLevel);
 	}
 	@SubscribeEvent
 	public static void onJoin(PlayerEvent.PlayerLoggedInEvent event) {
-		Common.onPlayerJoin((ServerPlayer) event.getEntity());
+		Common.EVENT.onPlayerJoin((ServerPlayer) event.getEntity());
 	}
 	@SubscribeEvent
 	public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
 		if (event.getEntity() instanceof ServerPlayer player)
-			Common.onPlayerChangedDimension(player, player.level());
+			Common.EVENT.onPlayerChangedDimension(player, player.level());
 	}
 	// on neoforge, respawn ACROSS dimension does not trigger ChangedDimensionEvent, here fix it.
 	@SubscribeEvent
 	public static void onRespawn(PlayerEvent.Clone event) {
 		if (event.getEntity() instanceof ServerPlayer newPlayer && newPlayer.level() != event.getOriginal().level())
-			Common.onPlayerChangedDimension(newPlayer, newPlayer.level());
+			Common.EVENT.onPlayerChangedDimension(newPlayer, newPlayer.level());
 	}
 	@SubscribeEvent
 	public static void onQuit(PlayerEvent.PlayerLoggedOutEvent event) {
-		Common.onPlayerQuit((ServerPlayer) event.getEntity());
+		Common.EVENT.onPlayerQuit((ServerPlayer) event.getEntity());
 	}
 
 	@OnlyIn(Dist.CLIENT)
@@ -145,35 +151,35 @@ public class Platform {
 		}
 		@SubscribeEvent
 		public static void registerPayload(RegisterPayloadHandlersEvent event) {
-			event.registrar("1").commonBidirectional(Common.DimensionPayload.TYPE, Common.DimensionPayload.CODEC,
+			event.registrar("1").commonBidirectional(DimensionPayload.TYPE, DimensionPayload.CODEC,
 					(payload, context) -> {},  // Do nothing on toServer packet.
-					(payload, context) -> Client.handleDimensionPayload(payload)
+					(payload, context) -> Client.NETWORK.handleDimensionPayload(payload)
 			);
 		}
 		@SubscribeEvent
 		public static void registerPayloadHandler(RegisterClientPayloadHandlersEvent event) {
-			event.register(Common.WeatherPayload.TYPE, (payload, context) -> Client.handleWeatherPayload(payload));
-			event.register(Common.UploadRequestPayload.TYPE, (payload, context) -> Client.handleUploadRequestPayload());
+			event.register(WeatherPayload.TYPE, (payload, context) -> Client.NETWORK.handleWeatherPayload(payload));
+			event.register(UploadRequestPayload.TYPE, (payload, context) -> Client.NETWORK.handleUploadRequestPayload());
 		}
 		@SubscribeEvent
 		public static void onJoin(ClientPlayerNetworkEvent.LoggingIn event) {
-			Client.onJoin();
-			Client.onLevelChanged(event.getPlayer().level());  // CLONE event no trigger when player first join a level
+			Client.EVENT.onJoin();
+			Client.EVENT.onLevelChanged(event.getPlayer().level());  // CLONE event no trigger when player first join a level
 		}
 		// PlayerChangedDimensionEvent only trigger on logical side, when logical side is remote, that event will never trigger on client.
 		// ClientPlayerNetworkEvent.Clone trigger both change dimension & respawn ACROSS dimension, here must use it.
 		@SubscribeEvent
 		public static void onChangedDimension(ClientPlayerNetworkEvent.Clone event) {
 			if (event.getOldPlayer().level() != event.getNewPlayer().level())  // filter out respawn in same dimension...
-				Client.onLevelChanged(event.getNewPlayer().level());
+				Client.EVENT.onLevelChanged(event.getNewPlayer().level());
 		}
 		@SubscribeEvent
 		public static void onClientTick(ClientTickEvent.Post event) {
-			Client.onTick(Minecraft.getInstance());
+			Client.EVENT.onTick(Minecraft.getInstance());
 		}
 		@SubscribeEvent
 		public static void onQuit(ClientPlayerNetworkEvent.LoggingOut event) {
-			Client.onQuit(event.getPlayer());
+			Client.EVENT.onQuit(event.getPlayer());
 		}
 	}
 
@@ -182,7 +188,7 @@ public class Platform {
 	public static class ServerInit {
 		@SubscribeEvent
 		public static void registerNetwork(RegisterPayloadHandlersEvent event) {
-			event.registrar("1").commonBidirectional(Common.DimensionPayload.TYPE, Common.DimensionPayload.CODEC,
+			event.registrar("1").commonBidirectional(DimensionPayload.TYPE, DimensionPayload.CODEC,
 					(payload, context) -> DedicatedServer.handleDimensionPayload(payload, context.player()),
 					(payload, context) -> {}  // Wants to handler a toClient packet on DedicatedServer? ur joking...
 			);

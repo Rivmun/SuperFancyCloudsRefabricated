@@ -1,5 +1,6 @@
 package com.rimo.sfcr.mixin.extra;
 
+import com.rimo.sfcr.api.SfcrApi;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.rimo.sfcr.Common;
@@ -34,6 +35,6 @@ public abstract class ServerLevelMixin {
 	}
 
 	@Unique private boolean sfcr$get(Level level, BlockPos pos) {
-		return Common.CONFIG.isCloudRainLogically() && Common.isNoCloudCovered(level, pos.getX(), pos.getY(), pos.getZ());
+		return Common.CONFIG.isCloudRainLogically() && SfcrApi.getInstance().CLOUDS.isNoCloudCovered(level, pos.getX(), pos.getY(), pos.getZ());
 	}
 }

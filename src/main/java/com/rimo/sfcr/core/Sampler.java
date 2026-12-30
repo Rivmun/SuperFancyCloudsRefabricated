@@ -18,7 +18,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
-import static com.rimo.sfcr.Common.DATA;
+import static com.rimo.sfcr.Common.DENSITY_DATA;
 
 /**
  * Independent sampler for any side uses
@@ -47,6 +47,191 @@ public class Sampler {
 			false,
 			1F
 	);
+
+	public synchronized Sampler setSeed(long seed) {
+		state = state.rebuild(seed, null, null, null);
+		return this;
+	}
+
+	public synchronized Sampler set(Level level) {
+		state = state.rebuild(null, level, null, null);
+		return this;
+	}
+
+	public synchronized Sampler set(SharedConfig config) {
+		state = state.rebuild(null, null, config, null);
+		return this;
+	}
+
+	public synchronized void setDensityBySeason(float percent) {
+		state = state.rebuild(null, null, null, percent);
+	}
+
+	public synchronized Sampler set(long seed, Level level, SharedConfig config) {
+		state = state.rebuild(seed, level, config, null);
+		return this;
+	}
+
+	public synchronized Sampler set(SharedConfig config, Level level) {
+		state = state.rebuild(null, level, config, null);
+		return this;
+	}
+
+	public synchronized Sampler set(long seed, SharedConfig config) {
+		state = state.rebuild(seed, null, config, null);
+		return this;
+	}
+
+	private record GridPos(int x, int y, int z) {}
+
+	public boolean isCloudCovered(double x, double y, double z) {
+		Snapshot snapshot = state;
+		GridPos grid = snapshot.transformToGridPos(x, y, z);
+		if (grid == null)
+			return false;
+		for (int i = snapshot.cloudThick() - 1; i >= 0; i--) {
+			if (isGridHasCloud(grid.x(), i, grid.z(), Common.DENSITY_DATA.densityByWeather, DensityData.DEFAULT_BIOME_DENSITY, snapshot))
+				return grid.y() <= i;
+		}
+		return false;
+	}
+
+	public boolean isCloud(double x, double y, double z) {
+		Snapshot snapshot = state;
+		GridPos grid = snapshot.transformToGridPos(x, y, z);
+		if (grid == null)
+			return false;
+		if (grid.y() <= 0 || grid.y() > snapshot.cloudThick())
+			return false;
+		return isGridHasCloud(grid.x(), grid.y(), grid.z(), DENSITY_DATA.densityByWeather, DensityData.DEFAULT_BIOME_DENSITY, snapshot);
+	}
+
+	// Per-instance per-thread sampling cache to prevent concurrent violation makes sampling result inconsistence between client / server.
+	private final ThreadLocal<GridCache> gridCache = ThreadLocal.withInitial(GridCache::new);
+	private static final ThreadLocal<BlockPos.MutableBlockPos> TERRAIN_POS =
+			ThreadLocal.withInitial(BlockPos.MutableBlockPos::new);
+
+	private static final class GridCache {
+		int lastBlockX;
+		int lastBlockZ;
+		Snapshot lastSnapshot;
+		boolean chunkLoaded;
+		float densityMultiplier = 1F;
+		double timeOffset = 0.0;
+		float thresholdF = 0.5F;
+	}
+
+	/**
+	 * @see #isCloudCovered(double, double, double)
+	 * @see Renderer#getCloudGrid(int, int, int)
+	 */
+	boolean[][][] getGrid(int startX, int startZ, int width, int height, float densityByWeather, float densityByBiome) {
+		Snapshot snapshot = state;
+		boolean[][][] grid = new boolean[width][width][height];
+		for (int cx = 0; cx < width; cx++) {
+			for (int cz = 0; cz < width; cz++) {
+				for (int cy = 0; cy < height; cy++) {
+					grid[cx][cz][cy] = isGridHasCloud(startX + cx, cy, startZ + cz, densityByWeather, densityByBiome, snapshot);
+				}
+			}
+		}
+		return grid;
+	}
+
+	private boolean isGridHasCloud(int x, int y, int z, float densityByWeather, float densityByBiome, Snapshot snapshot) {
+		if (snapshot.level() == null || snapshot.cloudNoise() == null || Float.isNaN(snapshot.cloudHeight()))
+			return false;
+		Level level = snapshot.level();
+		long time = level.getGameTime();
+		int xOffsetNoDelta = (int) (time * 0.03F);  //remember the input x is grid pos that contains time offset, we must remove it when turns it to world pos.
+		int blockX = x * snapshot.cloudBlockSize() - xOffsetNoDelta;
+		int blockZ = z * snapshot.cloudBlockSize();
+
+		GridCache cache = gridCache.get();
+		if (cache.lastBlockX != blockX || cache.lastBlockZ != blockZ || cache.lastSnapshot != snapshot) {
+			cache.lastBlockX = blockX;
+			cache.lastBlockZ = blockZ;
+			cache.lastSnapshot = snapshot;
+			cache.chunkLoaded = level.hasChunk(blockX / 16, blockZ / 16);
+
+			if (snapshot.enableDynamic()) {
+				cache.densityMultiplier = snapshot.getDensityMultiplier(time, snapshot.densityBySeason());
+				cache.timeOffset = time / 20.0;
+
+				if (isBiomeDetectByChunk(snapshot, cache)) {  // client/server side are different on biome detect.
+					BlockPos pos = findSuitableBlockPos(blockX, blockZ, snapshot, cache);
+					densityByBiome = snapshot.getBiomeDensityOrDefault(pos, densityByBiome);
+				}
+				cache.thresholdF = snapshot.thresholdFormula(densityByWeather, densityByBiome);
+			} else {
+				cache.densityMultiplier = 1F;
+				cache.timeOffset = 0.0;
+				cache.thresholdF = snapshot.threshold();
+			}
+		}
+
+		if (snapshot.terrainDodge() && cache.chunkLoaded && !level.isEmptyBlock(TERRAIN_POS.get().set(
+				(int) (blockX + snapshot.cloudBlockSize() / 2F),
+				(int) (snapshot.cloudHeight() + (y + 0.5F) * snapshot.cloudBlockSize() / 2F),
+				(int) (blockZ + snapshot.cloudBlockSize() / 2F)
+		)))
+			return false;
+
+		return snapshot.getCloudSampleProxy(cache.timeOffset, x, y, z, densityByWeather) * cache.densityMultiplier > cache.thresholdF;
+	}
+
+	protected boolean isBiomeDetectByChunk(Snapshot snapshot, GridCache cache) {
+		return snapshot.biomeByChunk() && cache.chunkLoaded;
+	}
+
+	protected BlockPos findSuitableBlockPos(int blockX, int blockZ, Snapshot snapshot, GridCache cache) {
+		int topY = snapshot.level().getHeight(Heightmap.Types.MOTION_BLOCKING, blockX, blockZ);
+		return new BlockPos(blockX, topY, blockZ);
+	}
+
+	public static class Client extends Sampler {
+		@Override
+		protected boolean isBiomeDetectByChunk(Snapshot snapshot, GridCache cache) {  // if chunk unloaded, run only client and useLoadedChunk.
+			return snapshot.biomeByChunk() && (cache.chunkLoaded || snapshot.biomeUseLoadedChunk());
+		}
+
+		@Override
+		protected @Nullable BlockPos findSuitableBlockPos(int blockX, int blockZ, Snapshot snapshot, GridCache cache) {
+			Level level = snapshot.level();
+			if (cache.chunkLoaded) {
+				int topY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, blockX, blockZ);
+				return new BlockPos(blockX, topY, blockZ);
+			}
+
+			LocalPlayer player = Minecraft.getInstance().player;
+			if (player == null)
+				return null;
+
+			double cloudPosX = blockX;
+			double cloudPosZ = blockZ;
+			double cloudRelPosX = cloudPosX - player.position().x;
+			double cloudRelPosZ = cloudPosZ - player.position().z;
+			double length = Math.sqrt(cloudRelPosX * cloudRelPosX + cloudRelPosZ * cloudRelPosZ);
+			if (length < 1e-8)
+				return player.blockPosition();
+			double unitX = (cloudRelPosX / length) * -16;
+			double unitZ = (cloudRelPosZ / length) * -16;
+
+			int maxSteps = snapshot.cloudRenderDistance();
+			while (maxSteps-- > 0 && cloudRelPosX * unitX + cloudRelPosZ * unitZ < 0) {
+				if (level.hasChunk((int) (cloudPosX / 16), (int) (cloudPosZ / 16))) {
+					int topY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) cloudPosX, (int) cloudPosZ);
+					return new BlockPos((int) cloudPosX, topY, (int) cloudPosZ);
+				}
+				cloudPosX -= unitX;
+				cloudPosZ -= unitZ;
+				cloudRelPosX -= unitX;
+				cloudRelPosZ -= unitZ;
+			}
+
+			return null;
+		}
+	}
 
 	/**
 	 * Data snapshot for sampling calculation, to prevent concurrent violation.<br>
@@ -208,191 +393,6 @@ public class Sampler {
 				sample += Math.pow(cy / cyMax, 2) * Math.max((1 - clearDensity / Math.max(clearDensity, currentDensity)) * MAX_ADD, 0);
 			}
 			return sample;
-		}
-	}
-
-	private record GridPos(int x, int y, int z) {}
-
-	public synchronized Sampler setSeed(long seed) {
-		state = state.rebuild(seed, null, null, null);
-		return this;
-	}
-
-	public synchronized Sampler set(Level level) {
-		state = state.rebuild(null, level, null, null);
-		return this;
-	}
-
-	public synchronized Sampler set(SharedConfig config) {
-		state = state.rebuild(null, null, config, null);
-		return this;
-	}
-
-	public synchronized void setDensityBySeason(float percent) {
-		state = state.rebuild(null, null, null, percent);
-	}
-
-	public synchronized Sampler set(long seed, Level level, SharedConfig config) {
-		state = state.rebuild(seed, level, config, null);
-		return this;
-	}
-
-	public synchronized Sampler set(SharedConfig config, Level level) {
-		state = state.rebuild(null, level, config, null);
-		return this;
-	}
-
-	public synchronized Sampler set(long seed, SharedConfig config) {
-		state = state.rebuild(seed, null, config, null);
-		return this;
-	}
-
-	public boolean isCloudCovered(double x, double y, double z) {
-		Snapshot snapshot = state;
-		GridPos grid = snapshot.transformToGridPos(x, y, z);
-		if (grid == null)
-			return false;
-		for (int i = snapshot.cloudThick() - 1; i >= 0; i--) {
-			if (isGridHasCloud(grid.x(), i, grid.z(), Common.DATA.densityByWeather, Data.DEFAULT_BIOME_DENSITY, snapshot))
-				return grid.y() <= i;
-		}
-		return false;
-	}
-
-	public boolean isCloud(double x, double y, double z) {
-		Snapshot snapshot = state;
-		GridPos grid = snapshot.transformToGridPos(x, y, z);
-		if (grid == null)
-			return false;
-		if (grid.y() <= 0 || grid.y() > snapshot.cloudThick())
-			return false;
-		return isGridHasCloud(grid.x(), grid.y(), grid.z(), DATA.densityByWeather, Data.DEFAULT_BIOME_DENSITY, snapshot);
-	}
-
-	// Per-instance per-thread sampling cache to prevent concurrent violation makes sampling result inconsistence between client / server.
-	private final ThreadLocal<GridCache> gridCache = ThreadLocal.withInitial(GridCache::new);
-	private static final ThreadLocal<BlockPos.MutableBlockPos> TERRAIN_POS =
-			ThreadLocal.withInitial(BlockPos.MutableBlockPos::new);
-
-	private static final class GridCache {
-		int lastBlockX;
-		int lastBlockZ;
-		Snapshot lastSnapshot;
-		boolean chunkLoaded;
-		float densityMultiplier = 1F;
-		double timeOffset = 0.0;
-		float thresholdF = 0.5F;
-	}
-
-	/**
-	 * @see #isCloudCovered(double, double, double)
-	 * @see Renderer#getCloudGrid(int, int, int)
-	 */
-	boolean[][][] getGrid(int startX, int startZ, int width, int height, float densityByWeather, float densityByBiome) {
-		Snapshot snapshot = state;
-		boolean[][][] grid = new boolean[width][width][height];
-		for (int cx = 0; cx < width; cx++) {
-			for (int cz = 0; cz < width; cz++) {
-				for (int cy = 0; cy < height; cy++) {
-					grid[cx][cz][cy] = isGridHasCloud(startX + cx, cy, startZ + cz, densityByWeather, densityByBiome, snapshot);
-				}
-			}
-		}
-		return grid;
-	}
-
-	private boolean isGridHasCloud(int x, int y, int z, float densityByWeather, float densityByBiome, Snapshot snapshot) {
-		if (snapshot.level() == null || snapshot.cloudNoise() == null || Float.isNaN(snapshot.cloudHeight()))
-			return false;
-		Level level = snapshot.level();
-		long time = level.getGameTime();
-		int xOffsetNoDelta = (int) (time * 0.03F);  //remember the input x is grid pos that contains time offset, we must remove it when turns it to world pos.
-		int blockX = x * snapshot.cloudBlockSize() - xOffsetNoDelta;
-		int blockZ = z * snapshot.cloudBlockSize();
-
-		GridCache cache = gridCache.get();
-		if (cache.lastBlockX != blockX || cache.lastBlockZ != blockZ || cache.lastSnapshot != snapshot) {
-			cache.lastBlockX = blockX;
-			cache.lastBlockZ = blockZ;
-			cache.lastSnapshot = snapshot;
-			cache.chunkLoaded = level.hasChunk(blockX / 16, blockZ / 16);
-
-			if (snapshot.enableDynamic()) {
-				cache.densityMultiplier = snapshot.getDensityMultiplier(time, snapshot.densityBySeason());
-				cache.timeOffset = time / 20.0;
-
-				if (isBiomeDetectByChunk(snapshot, cache)) {  // client/server side are different on biome detect.
-					BlockPos pos = findSuitableBlockPos(blockX, blockZ, snapshot, cache);
-					densityByBiome = snapshot.getBiomeDensityOrDefault(pos, densityByBiome);
-				}
-				cache.thresholdF = snapshot.thresholdFormula(densityByWeather, densityByBiome);
-			} else {
-				cache.densityMultiplier = 1F;
-				cache.timeOffset = 0.0;
-				cache.thresholdF = snapshot.threshold();
-			}
-		}
-
-		if (snapshot.terrainDodge() && cache.chunkLoaded && !level.isEmptyBlock(TERRAIN_POS.get().set(
-				(int) (blockX + snapshot.cloudBlockSize() / 2F),
-				(int) (snapshot.cloudHeight() + (y + 0.5F) * snapshot.cloudBlockSize() / 2F),
-				(int) (blockZ + snapshot.cloudBlockSize() / 2F)
-		)))
-			return false;
-
-		return snapshot.getCloudSampleProxy(cache.timeOffset, x, y, z, densityByWeather) * cache.densityMultiplier > cache.thresholdF;
-	}
-
-	protected boolean isBiomeDetectByChunk(Snapshot snapshot, GridCache cache) {
-		return snapshot.biomeByChunk() && cache.chunkLoaded;
-	}
-
-	protected BlockPos findSuitableBlockPos(int blockX, int blockZ, Snapshot snapshot, GridCache cache) {
-		int topY = snapshot.level().getHeight(Heightmap.Types.MOTION_BLOCKING, blockX, blockZ);
-		return new BlockPos(blockX, topY, blockZ);
-	}
-
-	public static class Client extends Sampler {
-		@Override
-		protected boolean isBiomeDetectByChunk(Snapshot snapshot, GridCache cache) {  // if chunk unloaded, run only client and useLoadedChunk.
-			return snapshot.biomeByChunk() && (cache.chunkLoaded || snapshot.biomeUseLoadedChunk());
-		}
-
-		@Override
-		protected @Nullable BlockPos findSuitableBlockPos(int blockX, int blockZ, Snapshot snapshot, GridCache cache) {
-			Level level = snapshot.level();
-			if (cache.chunkLoaded) {
-				int topY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, blockX, blockZ);
-				return new BlockPos(blockX, topY, blockZ);
-			}
-
-			LocalPlayer player = Minecraft.getInstance().player;
-			if (player == null)
-				return null;
-
-			double cloudPosX = blockX;
-			double cloudPosZ = blockZ;
-			double cloudRelPosX = cloudPosX - player.position().x;
-			double cloudRelPosZ = cloudPosZ - player.position().z;
-			double length = Math.sqrt(cloudRelPosX * cloudRelPosX + cloudRelPosZ * cloudRelPosZ);
-			if (length < 1e-8)
-				return player.blockPosition();
-			double unitX = (cloudRelPosX / length) * -16;
-			double unitZ = (cloudRelPosZ / length) * -16;
-
-			int maxSteps = snapshot.cloudRenderDistance();
-			while (maxSteps-- > 0 && cloudRelPosX * unitX + cloudRelPosZ * unitZ < 0) {
-				if (level.hasChunk((int) (cloudPosX / 16), (int) (cloudPosZ / 16))) {
-					int topY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) cloudPosX, (int) cloudPosZ);
-					return new BlockPos((int) cloudPosX, topY, (int) cloudPosZ);
-				}
-				cloudPosX -= unitX;
-				cloudPosZ -= unitZ;
-				cloudRelPosX -= unitX;
-				cloudRelPosZ -= unitZ;
-			}
-
-			return null;
 		}
 	}
 }

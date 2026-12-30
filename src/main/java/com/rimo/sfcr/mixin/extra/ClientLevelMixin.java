@@ -1,9 +1,9 @@
 //? if > 26.1 {
 package com.rimo.sfcr.mixin.extra;
 
+import com.rimo.sfcr.api.SfcrApi;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
-import com.rimo.sfcr.Client;
 import com.rimo.sfcr.Common;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -20,7 +20,7 @@ public abstract class ClientLevelMixin {
 			target = "Lnet/minecraft/client/multiplayer/ClientLevel;getPrecipitationAt(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/biome/Biome$Precipitation;"))
 	private Biome.Precipitation sfcr$redirectPrecipitation(Biome.Precipitation original, @Local(ordinal = 2) BlockPos pos) {
 		if (original != Biome.Precipitation.NONE &&
-				Common.CONFIG.isEnableCloudRain() && Client.isNoCloudCovered(pos.getX(), pos.getY(), pos.getZ()))
+				Common.CONFIG.isEnableCloudRain() && SfcrApi.getInstance().CLOUDS.isNoCloudCovered(null, pos.getX(), pos.getY(), pos.getZ()))
 			return Biome.Precipitation.NONE;
 		return original;
 	}

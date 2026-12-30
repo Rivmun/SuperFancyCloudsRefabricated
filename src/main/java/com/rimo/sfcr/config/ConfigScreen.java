@@ -2,6 +2,8 @@ package com.rimo.sfcr.config;
 
 import com.rimo.sfcr.Client;
 import com.rimo.sfcr.Common;
+import com.rimo.sfcr.VersionUtil;
+import com.rimo.sfcr.api.RefreshSpeed;
 import me.shedaniel.clothconfig2.api.ConfigBuilder;
 import me.shedaniel.clothconfig2.api.ConfigEntryBuilder;
 import me.shedaniel.clothconfig2.api.Requirement;
@@ -10,13 +12,16 @@ import me.shedaniel.clothconfig2.impl.builders.DropdownMenuBuilder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.resources.Identifier;
 import net.minecraft.network.chat.Component;
 
 import java.util.Arrays;
 import java.util.Optional;
 
 import static com.rimo.sfcr.Common.CONFIG;
-import static com.rimo.sfcr.Common.DATA;
+import static com.rimo.sfcr.Common.DENSITY_DATA;
 
 public class ConfigScreen {
 	final ConfigBuilder builder = ConfigBuilder.create();
@@ -24,15 +29,19 @@ public class ConfigScreen {
 	final boolean oldEnableDHCompat = CONFIG.isEnableDHCompat();
 	final boolean oldEnableBottomDim = CONFIG.isEnableBottomDim();
 	final boolean oldEnableRender = CONFIG.isEnableRender();
-	final String dimensionName;
+	final Identifier dimensionId;
+	final ServerLevel serverLevel;
 	final boolean isCustomDimension;
 
 	public ConfigScreen() {
 //		builder.setGlobalized(true);
 //		builder.setGlobalizedExpanded(false);
-		ClientLevel level = Minecraft.getInstance().level;
-		dimensionName = level != null ? level.dimension().identifier().toString() : Config.OVERWORLD;
-		isCustomDimension = ! dimensionName.equals(Config.OVERWORLD);
+		Minecraft minecraft = Minecraft.getInstance();
+		ClientLevel level = minecraft.level;
+		dimensionId = level != null ? level.dimension().identifier() : Config.OVERWORLD;
+		MinecraftServer localServer = minecraft.hasSingleplayerServer() ? minecraft.getSingleplayerServer() : null;
+		serverLevel = localServer == null ? null : VersionUtil.findLevel(localServer, dimensionId);
+		isCustomDimension = ! dimensionId.equals(Config.OVERWORLD);
 	}
 
 	public Screen build(Screen parent) {
@@ -101,29 +110,37 @@ public class ConfigScreen {
 		return builder.setParentScreen(parent)
 				.setTransparentBackground(true)
 				.setTitle(isCustomDimension ?
-						Component.translatable("text.sfcr.title.customDimensionMode", dimensionName) :
+						Component.translatable("text.sfcr.title.customDimensionMode", dimensionId) :
 						Component.translatable("text.sfcr.title")
 				)
 				.setSavingRunnable(() -> {
 					if (deleteAfterQuit.getValue()) {  // delete custom dimension config
-						Config.delete(dimensionName);
-						Common.setDimensionConfigJson(dimensionName, "");
+						Config.delete(dimensionId);
+						if (serverLevel != null)
+							Common.DIMENSION.setDimensionConfig(serverLevel, Common.CONFIG);   // push the common instance as 'non-custom file' identity
 						CONFIG.load();
 						Client.isCustomDimensionConfig = false;
 					} else {  // saving normally
-						Common.setDimensionConfigJson(dimensionName, CONFIG.toString());
-						CONFIG.save(dimensionName);
-						if (isCustomDimension)
+						if (isCustomDimension) {
+							SharedConfig dimCopy = new SharedConfig(dimensionId).set(CONFIG);
+							if (serverLevel != null)
+								Common.DIMENSION.setDimensionConfig(serverLevel, dimCopy);
 							Client.isCustomDimensionConfig = true;
+							dimCopy.save();
+						} else {
+							if (serverLevel != null)
+								Common.DIMENSION.setDimensionConfig(serverLevel, Common.CONFIG);  // refresh sampler
+							CONFIG.save();
+						}
 					}
-					DATA.setConfig(CONFIG);
+					DENSITY_DATA.setConfig(CONFIG);
 					Client.applyConfigChange(oldEnableDHCompat, oldEnableBottomDim, oldEnableRender);
 				})
 				.setFallbackCategory(builder.getOrCreateCategory(Component.translatable("text.sfcr.category.general"))
 						// Custom Dimension Warning
 						.addEntry(entryBuilder
 								.startTextDescription(Component.translatable("text.sfcr.option.customDimensionMode.@PrefixText",
-										"§b" + dimensionName
+										"§b" + dimensionId
 								))
 								.setTooltip(Component.translatable("text.sfcr.option.customDimensionMode.@Tooltip"))
 								.setDisplayRequirement(Requirement.isTrue(() -> isCustomDimension))
@@ -352,30 +369,30 @@ public class ConfigScreen {
 										//cloud refresh speed
 										entryBuilder
 												.startEnumSelector(Component.translatable("text.sfcr.option.cloudRefreshSpeed")
-														, CloudRefreshSpeed.class
+														, RefreshSpeed.class
 														, CONFIG.getNormalRefreshSpeed())
-												.setDefaultValue(CloudRefreshSpeed.SLOW)
-												.setEnumNameProvider(value -> ((CloudRefreshSpeed) value).getName())
+												.setDefaultValue(RefreshSpeed.SLOW)
+												.setEnumNameProvider(value -> ((RefreshSpeed) value).getName())
 												.setTooltip(Component.translatable("text.sfcr.option.cloudRefreshSpeed.@Tooltip"))
 												.setSaveConsumer(CONFIG::setNormalRefreshSpeed)
 												.build(),
 										//weather refresh speed
 										entryBuilder
 												.startEnumSelector(Component.translatable("text.sfcr.option.weatherRefreshSpeed")
-														, CloudRefreshSpeed.class
+														, RefreshSpeed.class
 														, CONFIG.getWeatherRefreshSpeed())
-												.setDefaultValue(CloudRefreshSpeed.FAST)
-												.setEnumNameProvider(value -> ((CloudRefreshSpeed) value).getName())
+												.setDefaultValue(RefreshSpeed.FAST)
+												.setEnumNameProvider(value -> ((RefreshSpeed) value).getName())
 												.setTooltip(Component.translatable("text.sfcr.option.weatherRefreshSpeed.@Tooltip"))
 												.setSaveConsumer(CONFIG::setWeatherRefreshSpeed)
 												.build(),
 										//density changing speed
 										entryBuilder
 												.startEnumSelector(Component.translatable("text.sfcr.option.densityChangingSpeed")
-														, CloudRefreshSpeed.class
+														, RefreshSpeed.class
 														, CONFIG.getDensityChangingSpeed())
-												.setDefaultValue(CloudRefreshSpeed.SLOW)
-												.setEnumNameProvider(value -> ((CloudRefreshSpeed) value).getName())
+												.setDefaultValue(RefreshSpeed.SLOW)
+												.setEnumNameProvider(value -> ((RefreshSpeed) value).getName())
 												.setTooltip(Component.translatable("text.sfcr.option.densityChangingSpeed.@Tooltip"))
 												.setSaveConsumer(CONFIG::setDensityChangingSpeed)
 												.build(),
@@ -476,7 +493,7 @@ public class ConfigScreen {
 						//custom dimension
 						.addEntry(entryBuilder
 								.startTextDescription(Component.translatable("text.sfcr.option.dimensionCompat.@PrefixText",
-										(Client.isCustomDimensionConfig ? "§a" : "§c") + dimensionName
+										(Client.isCustomDimensionConfig ? "§a" : "§c") + dimensionId
 								))
 								.setTooltip(Component.translatable("text.sfcr.option.dimensionCompat.@Tooltip"))
 								.build())

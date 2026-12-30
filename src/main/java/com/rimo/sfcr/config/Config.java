@@ -7,10 +7,11 @@ import com.rimo.sfcr.Common;
 import java.io.BufferedReader;
 import java.nio.file.Path;
 import java.util.Arrays;
+import net.minecraft.resources.Identifier;
 
 import static com.rimo.sfcr.Common.MOD_ID;
 
-public class Config extends SharedConfig {
+public final class Config extends SharedConfig {
 	private boolean enableDebug = false;
 	private boolean enableServer = true;
 	private boolean enableViewCulling = false;
@@ -24,12 +25,15 @@ public class Config extends SharedConfig {
 	private boolean isCloudRainLogically = false;
 	private boolean isBiomeUseLoadedChunk = false;
 
-	/**
-	 * Do you want to call {@link #load()} to read a local config?
-	 */
-	public Config() {}
+	private static final Config INSTANCE;
 
-	public void set(Config config) {
+	static {INSTANCE = new Config();  INSTANCE.load();}
+
+	public static Config getInstance() {return INSTANCE;}
+
+	private Config() {super(OVERWORLD);}
+
+	public Config set(Config config) {
 		this.enableDebug                = config.enableDebug;
 		this.enableServer               = config.enableServer;
 		this.enableViewCulling          = config.enableViewCulling;
@@ -42,7 +46,7 @@ public class Config extends SharedConfig {
 		this.isEnableParticleRainCompat = config.isEnableParticleRainCompat;
 		this.isCloudRainLogically       = config.isCloudRainLogically;
 		this.isBiomeUseLoadedChunk      = config.isBiomeUseLoadedChunk;
-		super.set(config);
+		return (Config) super.set(config);
 	}
 
 	public boolean isEnableDebug() {return enableDebug;}
@@ -71,14 +75,7 @@ public class Config extends SharedConfig {
 	public void setCloudRainLogically(boolean enable) {this.isCloudRainLogically = enable && isEnableCloudRain && enableServer;}
 	public void setBiomeUseLoadedChunk(boolean enable) {this.isBiomeUseLoadedChunk = enable && isBiomeDensityByChunk();}
 
-	/**
-	 * Load {@link #DEFAULT_PATH} file into this instance, or write this instance into {@link #DEFAULT_PATH} file if the file isn't exist.
-	 * @return {@code this}
-	 */
-	public Config load() {
-		load(OVERWORLD);
-		return this;
-	}
+	public boolean load(Identifier dimensionName) {return loadFrom(dimensionName);}
 
 	@Override
 	protected void _load(BufferedReader reader, Path path) throws JsonSyntaxException {
@@ -95,10 +92,4 @@ public class Config extends SharedConfig {
 		}
 	}
 
-	/**
-	 * Write this config instance as a file into {@link #DEFAULT_PATH}
-	 */
-	public void save() {
-		save(OVERWORLD);
-	}
 }

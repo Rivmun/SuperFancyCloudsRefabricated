@@ -1,18 +1,17 @@
 package com.rimo.sfcr;
 
-import com.google.gson.JsonSyntaxException;
-import com.rimo.sfcr.config.Config;
+import com.rimo.sfcr.api.IClouds;
+import com.rimo.sfcr.api.SfcrApi;
 import com.rimo.sfcr.config.ConfigScreen;
-import com.rimo.sfcr.core.*;
+import com.rimo.sfcr.core.Renderer;
+import com.rimo.sfcr.core.RendererDHCompat;
+import com.rimo.sfcr.event.EventClient;
+import com.rimo.sfcr.event.WeatherBroadcastListener;
+import com.rimo.sfcr.network.NetworkClient;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import org.jspecify.annotations.Nullable;
-
-import java.util.Random;
 
 import static com.rimo.sfcr.Common.*;
 import static com.rimo.sfcr.PlatformUtil.PLATFORM;
@@ -22,116 +21,33 @@ public class Client {
 	public static final boolean isParticleRainLoaded = PLATFORM.isModLoaded("particlerain");
 	/**
 	 * We cannot detect whether Iris is using vanilla clouds or not in accuracy, because our injected shader was lies beside
-	 * shaderpack's cloudpipeline in a same file after iris transformer. Our injector always inject when Iris.reload() invoked.
-	 * And the .getCloudSetting() just controlling vanilla renderer, specific cloudpipeline was defined by shaderpack.
-	 * Not a simple, stable way to detect our pipeline in use or not.
+	 * shaderpack's cloudpipeline in a same file after iris transformer. Our injector always inject when Iris.reload() invoked.<br>
+	 * And the .getCloudSetting() just controlling vanilla renderer, specific cloudpipeline was defined by shaderpack.<br>
+	 * Not a simple, stable way to detect our pipeline in use or not.<br>
 	 * This flag just used to whether we need to reload Iris pipeline when our config changed (cuz' we injected it, we must recover).
 	 */
 	public static boolean isIrisLoadedShader = false;
-	private static boolean hasServer = false;
+	public static boolean hasServer = false;
+
 	public static boolean isConfigHasBeenOverride = false;
 	public static boolean isCustomDimensionConfig = false;
-	public static Renderer RENDERER;
+	public static Renderer renderer;
 	private static String debugString = "";
 
+	public static final WeatherBroadcastListener WEATHER_BROADCAST_LISTENER = new WeatherBroadcastListener();
+	public static final NetworkClient NETWORK = new NetworkClient();
+	public static final EventClient EVENT = new EventClient();
+
 	public static void init() {
-		RENDERER = CONFIG.isEnableDHCompat() ? new RendererDHCompat() : new Renderer();
-	}
-
-	public static void onJoin() {
-		if (! hasServer)
-			Renderer.sampler.setSeed(new Random().nextLong());  //get a random seed before server sent.
-	}
-	public static void onLevelChanged(Level level) {
-		if (level == null)
-			return;
-		Sampler sampler = Renderer.sampler.set(level);   //always refresh level reference.
-		String dimensionName = level.dimension().identifier().toString();
-		if (! hasServer || ! CONFIG.isEnableServer()) {  //if not sfcr server or disabled server config, read config by client itself.
-			isCustomDimensionConfig = CONFIG.load(dimensionName);
-			isConfigHasBeenOverride = false;
-			sampler.set(CONFIG);
-		}
-		if (seasonHandler != null)
-			Renderer.sampler.setDensityBySeason(seasonHandler.getSeasonDensityPercent(level));
-	}
-
-	public static void onTick(Minecraft client) {
-		ClientLevel level = client.level;
-		if (! CONFIG.isEnableRender() || level == null || level.getGameTime() % 20 != 0)
-			return;
-		if (! client.isLocalServer()) {
-			if (! hasServer)
-				DATA.updateWeatherClient(level);
-			DATA.updateWeatherDensity(level);
-		}
-		if (client.player != null)
-			DATA.updateBiomeDensity(client.player);
-		if (seasonHandler != null && level.getGameTime() % 24000 == 0)
-			Renderer.sampler.setDensityBySeason(seasonHandler.getSeasonDensityPercent(level));
-		updateDebugString();
-	}
-
-	public static void onQuit(@Nullable LocalPlayer player) {
-		if (player == null)
-			return;
-		hasServer = false;
-		isCustomDimensionConfig = false;
-		isConfigHasBeenOverride = false;
-		if (RENDERER != null)
-			RENDERER.stop();
-		CONFIG.load();
-		clearDimensionCache();
-	}
-
-	public static void handleDimensionPayload(DimensionPayload payload) {
-		String name = payload.name();
-		SharedConfig config = payload.config();
-		long seed = payload.seed();
-		hasServer = true;
-		if (config != null && CONFIG.isEnableServer()) {
-			CONFIG.set(config);
-			if (! Minecraft.getInstance().isLocalServer())  //singleplayer override itself? ur joking...
-				isConfigHasBeenOverride = true;
-			isCustomDimensionConfig = ! name.equals(Config.OVERWORLD);
-			if (CONFIG.isEnableDebug())
-				LOGGER.info("{} receive sharedConfig of '{}'", MOD_ID, name);
-		} else {
-			isCustomDimensionConfig = CONFIG.load(name);  //Client trying to load dimension config if server not send...
-			isConfigHasBeenOverride = false;
-			if (CONFIG.isEnableDebug())
-				LOGGER.info("{} receive dimension name '{}'", MOD_ID, name);
-		}
-		Renderer.sampler.set(seed, CONFIG);
-	}
-
-	public static void handleWeatherPayload(WeatherPayload payload) {
-		Data.Weather weather = payload.weather();
-		DATA.setNextWeather(weather);
-		if (CONFIG.isEnableDebug())
-			LOGGER.info("{} receive weather: {}", MOD_ID, weather);
-	}
-
-	//upload request receiver & shared config sender
-	public static void handleUploadRequestPayload() {
-		Level level = Minecraft.getInstance().level;
-		if (level == null)
-			return;
-		String name = level.dimension().identifier().toString();
-		PLATFORM.sendToServer(new DimensionPayload(
-				name,
-				new SharedConfig().set(CONFIG),
-				0L
-		));
-		if (CONFIG.isEnableDebug())
-			LOGGER.info("{} send current config to server", MOD_ID);
+		renderer = CONFIG.isEnableDHCompat() ? new RendererDHCompat() : new Renderer();
+		WEATHER_BROADCAST_LISTENER.addListener(DENSITY_DATA::setNextWeather);  // build-in weather listener
 	}
 
 	public static void applyConfigChange(boolean oldEnableDHCompat, boolean oldEnableBottomDim, boolean oldEnableRender) {
 		if (oldEnableDHCompat != CONFIG.isEnableDHCompat()) {
-			RENDERER = CONFIG.isEnableDHCompat() ? new RendererDHCompat(RENDERER) : new Renderer(RENDERER);
+			renderer = CONFIG.isEnableDHCompat() ? new RendererDHCompat(renderer) : new Renderer(renderer);
 		} else if (! CONFIG.isEnableRender()) {
-			RENDERER.stop();
+			renderer.stop();
 		}
 		if (isIrisLoadedShader && (
 				oldEnableRender != CONFIG.isEnableRender() ||
@@ -142,7 +58,8 @@ public class Client {
 			} catch (Exception ignore) {}
 		}
 		Renderer.sampler.set(CONFIG);
-		RENDERER.markForResampling();
+		renderer.markForResampling();
+		WEATHER_BROADCAST.register(CONFIG.getWeatherPreDetectTime(), BROADCAST_ACTION);  // refresh build-in prediction horizon
 	}
 
 	public static void openConfigScreen() {
@@ -161,32 +78,7 @@ public class Client {
 		*///? }
 	}
 
-	/**
-	 * For render (client) side, use {@link Renderer#isCloudCovered(double, double, double)} to calculate where is no cloud above<br>
-	 * Call from logical side is useless and may crash, {@link Common#isNoCloudCovered(Level, double, double, double)} is recommended.
-	 * @param x Components of target Level pos
-	 * @param y Components of target Level pos
-	 * @param z Components of target Level pos
-	 * @return {@code true} if this point is covered by SFC clouds, {@code false} if not.<br>
-	 * Note that if this point is above cloud, or NCNR function is disabled, it always {@code false}.
-	 */
-	public static boolean isNoCloudCovered(double x, double y, double z) {
-		if (RENDERER == null || ! CONFIG.isEnableRender())
-			return false;
-		return ! RENDERER.isCloudCovered(x, y, z);
-	}
-
-	/**
-	 * @see #isNoCloudCovered(double, double, double)
-	 * @return {@code true} if this point has cloudBlock.
-	 */
-	public static boolean isCloud(double x, double y, double z) {
-		if (RENDERER == null || ! CONFIG.isEnableRender())
-			return false;
-		return RENDERER.isCloud(x, y, z);
-	}
-
-	private static void updateDebugString() {
+	public static void updateDebugString() {
 		if (! Minecraft.getInstance().isLocalServer()) {
 			debugString = "[SFCR] pos debug not available in remote game.";
 			return;
@@ -196,8 +88,9 @@ public class Client {
 			return;
 		//~ if < 26.2 '.mainCamera()' -> '.getMainCamera()'
 		Vec3 pos = Minecraft.getInstance().gameRenderer.mainCamera().position();
-		boolean debugIsCloud = Common.isCloud(level, pos.x, pos.y, pos.z);
-		boolean debugIsCloudClient = Client.isCloud(pos.x, pos.y, pos.z);
+		IClouds api = SfcrApi.getInstance().CLOUDS;
+		boolean debugIsCloud = api.isCloud(level, pos.x, pos.y, pos.z);
+		boolean debugIsCloudClient = api.isCloud(null, pos.x, pos.y, pos.z);
 		debugString = "[SFCR] isCloud:" + debugIsCloud + ", isCloudClient:" + debugIsCloudClient;
 	}
 

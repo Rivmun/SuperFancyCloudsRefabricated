@@ -205,8 +205,8 @@ public class Renderer {
 				z - renderRange,
 				renderRange * 2 + 1,
 				CONFIG.getCloudLayerThickness(),
-				DATA.densityByWeather,
-				DATA.densityByBiome
+				DENSITY_DATA.densityByWeather,
+				DENSITY_DATA.densityByBiome
 		), x, z);
 	}
 
@@ -247,7 +247,7 @@ public class Renderer {
 	}
 
 	public boolean isTimeToResampling() {
-		return resamplingTimer > DATA.getResamplingInterval();
+		return resamplingTimer > DENSITY_DATA.getResamplingInterval();
 	}
 
 	public void markForResampling() {

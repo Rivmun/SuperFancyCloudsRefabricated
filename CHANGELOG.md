@@ -1,6 +1,12 @@
-# pending
+# 2.9.6
 - Refactor sampler to fix NCNR logically function get weird result causing by concurrent violation.
   - Now NCNR logically function no longer 'experimental'.
+- Large internal refactor, to reorganize code structure. And
+### Introducing SFCR API v1
+For developer, use 'com.rimo.sfcr.api.SfcrApi' to access SFCR subsystem.
+- SfcrApi.CLOUDS: isCloud/isNoCloudCovered for scan SFCR cloud grid status.
+- SfcrApi.WEATHER_BROADCAST: get weather prediction, register listener or predictor into SFCR.
+- SfcrApi.CONFIG: access/edit/manage SFCR custom dimension config system.
 
 # 2.9.5.3
 - Fix a indexOutOfBound crash when move into cloudLayer.

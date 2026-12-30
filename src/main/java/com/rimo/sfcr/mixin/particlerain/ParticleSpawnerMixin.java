@@ -1,6 +1,7 @@
 //? if fabric {
 package com.rimo.sfcr.mixin.particlerain;
 
+import com.rimo.sfcr.api.SfcrApi;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
@@ -27,7 +28,7 @@ public abstract class ParticleSpawnerMixin {
 	// Rain
 	@WrapOperation(method = "tickSkyFX", at = @At(value = "INVOKE", target = "Ljava/util/Map;values()Ljava/util/Collection;"))
 	private static Collection<ParticleData> sfcr$filterSkyFXParticles(Map<String, ParticleData> instance, Operation<Collection<ParticleData>> original) {
-		if (CONFIG.isEnableParticleRainCompat() && Client.isNoCloudCovered(pos.getX(), pos.getY(), pos.getZ()))
+		if (CONFIG.isEnableParticleRainCompat() && SfcrApi.getInstance().CLOUDS.isNoCloudCovered(null, pos.getX(), pos.getY(), pos.getZ()))
 			return instance.values().stream().filter(data ->
 					data.weather != ParticleData.Weather.DURING_WEATHER || data.precipitation.contains(Biome.Precipitation.NONE)
 			).collect(Collectors.toList());
@@ -38,7 +39,7 @@ public abstract class ParticleSpawnerMixin {
 	@WrapOperation(method = "tickBlockFX", at = @At(value = "INVOKE", target = "Ljava/util/Map;values()Ljava/util/Collection;"))
 	private static Collection<ParticleData> sfcr$filterBlockFXParticles(Map<String, ParticleData> instance, Operation<Collection<ParticleData>> original,
 	                                                                    @Local(argsOnly = true) BlockPos.MutableBlockPos sourcePos) {
-		if (CONFIG.isEnableParticleRainCompat() && Client.isNoCloudCovered(sourcePos.getX(), sourcePos.getY(), sourcePos.getZ()))
+		if (CONFIG.isEnableParticleRainCompat() && SfcrApi.getInstance().CLOUDS.isNoCloudCovered(null, sourcePos.getX(), sourcePos.getY(), sourcePos.getZ()))
 			return instance.values().stream().filter(data ->
 					data.weather != ParticleData.Weather.DURING_WEATHER || data.precipitation.contains(Biome.Precipitation.NONE)
 			).collect(Collectors.toList());

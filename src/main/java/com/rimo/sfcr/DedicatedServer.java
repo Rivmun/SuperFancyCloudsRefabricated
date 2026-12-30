@@ -1,10 +1,14 @@
 package com.rimo.sfcr;
 
-import com.google.gson.JsonSyntaxException;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
+import com.rimo.sfcr.api.ApiDebug;
 import com.rimo.sfcr.config.SharedConfig;
+import com.rimo.sfcr.network.DimensionPayload;
+import com.rimo.sfcr.network.UploadRequestPayload;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.entity.player.Player;
@@ -33,21 +37,19 @@ public class DedicatedServer {
 				.then(literal("status")
 						.requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
 						.executes(context -> {
-							String dimensionName = context.getSource().getLevel().dimension().identifier().toString();
-							String configJson = getDimensionConfigJson(dimensionName);
-							if (configJson == null) {
-								VersionUtil.sendSystemMessage(context, "§4[SFCRe] Got an error that config cache of " + dimensionName +
-										" is not found, please re-enter dimension or reload server.");
-								LOGGER.error("{} unable to print config for {} at {}. It shouldn't be happened...", MOD_ID, context.getSource().getTextName(), dimensionName);
-								return 1;
-							}
-							if (configJson.isEmpty()) {
-								VersionUtil.sendSystemMessage(context, "[SFCRe] This dimension '" + dimensionName + "' has no config.");
+							ServerLevel level = context.getSource().getLevel();
+							Identifier id = level.dimension().identifier();
+							SharedConfig cached = DIMENSION.getDimensionConfig(level);
+							if (cached == null) {   // absent from cache entirely
+								VersionUtil.sendSystemMessage(context, "§4[SFCRe] Got an error that config cache of " + id + " is not found, please re-enter dimension or reload server.");
+								LOGGER.error("{} unable to print config for {} at {}. It shouldn't be happened...", MOD_ID, context.getSource().getTextName(), id);
+							} else if (cached == CONFIG && ! id.equals(SharedConfig.OVERWORLD)) {   // cached but not an independent file
+								VersionUtil.sendSystemMessage(context, "[SFCRe] This dimension '" + id + "' has no config.");
 								VersionUtil.sendSystemMessage(context, "[SFCRe] Use '/sfcr upload' to upload your current config to server.");
-								return 1;
+							} else {
+								VersionUtil.sendSystemMessage(context, "[SFCRe] Dimension config of '" + id + "' are:");
+								VersionUtil.sendSystemMessage(context, cached.toString());
 							}
-							VersionUtil.sendSystemMessage(context, "[SFCRe] Dimension config of '" + dimensionName + "' are:");
-							VersionUtil.sendSystemMessage(context, configJson);
 							return 1;
 						})
 				)
@@ -94,7 +96,7 @@ public class DedicatedServer {
 											Thread.currentThread().interrupt();
 										}
 										context.getSource().getServer().execute(() ->
-												VersionUtil.sendSystemMessage(context, Common.getDebugString())
+												VersionUtil.sendSystemMessage(context, ApiDebug.getDebugString())
 										);
 										CONFIG.setEnableDebug(oldDebug);
 									}).start();
@@ -110,7 +112,7 @@ public class DedicatedServer {
 								VersionUtil.sendSystemMessage(context, "§4[SFCRe] Please cast it from client!");
 								return 1;
 							}
-							if (! playerWithSfcr.contains(player.getUUID())) {
+							if (! NETWORK.hasPlayer(player)) {
 								VersionUtil.sendSystemMessage(context, "§4[SFCRe] You may install SFCR first!");
 								return 1;
 							}
@@ -124,7 +126,7 @@ public class DedicatedServer {
 	// Shared Config Receiver
 	// allows server can get a new dimension config uploaded by player
 	public static void handleDimensionPayload(DimensionPayload payload, Player player) {
-		String name = payload.name();
+		Identifier id = payload.id();
 		SharedConfig config = payload.config();
 		if (! player.permissions().hasPermission(Permissions.COMMANDS_OWNER)) {  //check permission again
 			VersionUtil.sendMessage(player, "§4[SFCRe] Your permission is not enough to upload config!");
@@ -134,17 +136,25 @@ public class DedicatedServer {
 		}
 		if (config == null) {  // decode failed or no config carried - nothing to save
 			VersionUtil.sendMessage(player, "§4[SFCRe] You upload a config that server cannot read, please check your mod version!");
-			LOGGER.error("{} receive a broken config of {}, uploaded by {}", MOD_ID, name, player.getName().getString());
+			LOGGER.error("{} receive a broken config of {}, uploaded by {}", MOD_ID, id, player.getName().getString());
 			return;
 		}
-		try {
-			config.save(name);
-			setDimensionConfigJson(name, configJson);
-			VersionUtil.sendMessage(player, "[SFCRe] Config was successful upload!");
-			LOGGER.info("{} receive a config of {}, uploaded by {}", MOD_ID, name, player.getName().getString());
-		} catch (JsonSyntaxException e) {
-			VersionUtil.sendMessage(player, "§4[SFCRe] You upload a config that server cannot read, please check your mod version!");
-			LOGGER.error("{} receive a broken config of {}, uploaded by {}", MOD_ID, name, player.getName().getString());
+		VersionUtil.sendMessage(player, "[SFCRe] Config was successful upload!");
+		LOGGER.info("{} receive a config of {}, uploaded by {}", MOD_ID, id, player.getName().getString());
+
+		SharedConfig effective = config;
+		if (id.equals(SharedConfig.OVERWORLD)) {  // the decoded instance is not CONFIG; merge into the global singleton instead of saving a detached copy
+			CONFIG.set(config);
+			CONFIG.save();
+			effective = CONFIG;
+		} else {
+			config.save();
+		}
+
+		if (player instanceof ServerPlayer serverPlayer) {
+			ServerLevel target = VersionUtil.findLevel(serverPlayer.level().getServer(), id);
+			if (target != null)
+				DIMENSION.setDimensionConfig(target, effective);
 		}
 	}
 }

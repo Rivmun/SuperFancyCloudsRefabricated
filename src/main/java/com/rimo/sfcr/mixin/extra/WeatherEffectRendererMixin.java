@@ -1,7 +1,7 @@
 package com.rimo.sfcr.mixin.extra;
 
+import com.rimo.sfcr.api.SfcrApi;
 import com.llamalad7.mixinextras.sugar.Local;
-import com.rimo.sfcr.Client;
 import com.rimo.sfcr.Common;
 import net.minecraft.client.renderer.WeatherEffectRenderer;
 import net.minecraft.core.BlockPos;
@@ -33,7 +33,7 @@ public abstract class WeatherEffectRendererMixin {
 
 	@Unique private Biome.Precipitation sfcr$get(Biome.Precipitation original, BlockPos pos) {
 		if (original != Biome.Precipitation.NONE &&
-				Common.CONFIG.isEnableCloudRain() && Client.isNoCloudCovered(pos.getX(), pos.getY(), pos.getZ()))
+				Common.CONFIG.isEnableCloudRain() && SfcrApi.getInstance().CLOUDS.isNoCloudCovered(null, pos.getX(), pos.getY(), pos.getZ()))
 			return Biome.Precipitation.NONE;
 		return original;
 	}

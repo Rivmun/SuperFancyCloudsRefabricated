@@ -1,25 +1,18 @@
 package com.rimo.sfcr.core;
 
+import com.rimo.sfcr.api.Weather;
 import com.rimo.sfcr.config.Config;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
-//? if > 1.21.11 {
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.level.saveddata.WeatherData;
-//? } else {
-/*import com.rimo.sfcr.mixin.ServerLevelAccessor;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.storage.ServerLevelData;
-*///? }
 
 import static com.rimo.sfcr.Common.CONFIG;
 
-public class Data {
+public class DensityData {
 	public static final float DEFAULT_BIOME_DENSITY = 0.5F;
-	protected Weather currentWeather = Weather.CLEAR;
+	/** The updater now refactor as a trigger lies in {@link com.rimo.sfcr.Common#BROADCAST_ACTION} */
 	protected Weather nextWeather = Weather.CLEAR;
 	protected float densityByWeather = 0f;
 	protected float densityByBiome = 0f;
@@ -30,7 +23,7 @@ public class Data {
 	private int weatheringRefreshSpeed;
 	private int densityChangingSpeed;
 
-	public Data(Config config) {
+	public DensityData(Config config) {
 		setConfig(config);
 	}
 
@@ -42,40 +35,6 @@ public class Data {
 		normalRefreshSpeed = config.getNormalRefreshSpeed().getValue();
 		weatheringRefreshSpeed = config.getWeatherRefreshSpeed().getValue();
 		densityChangingSpeed = config.getDensityChangingSpeed().getValue();
-	}
-
-	//~ if = 1.21.11 'MinecraftServer server' -> 'ServerLevel level'
-	public boolean updateWeather(MinecraftServer server) {
-		// Weather Pre-detect
-		//? if = 1.21.11 {
-		/*ServerLevelData data = ((ServerLevelAccessor) level).getServerLevelData();
-		*///? } else {
-		WeatherData data = server.getWeatherData();
-		//? }
-		int rainTime = data.getRainTime() / 20;
-		int thunderTime = data.getThunderTime() / 20;
-		int preDetectTime = CONFIG.getWeatherPreDetectTime();
-		if (data.isRaining()) {
-			if (data.isThundering()) {
-				nextWeather = thunderTime < preDetectTime ? Weather.RAIN : Weather.THUNDER;
-			} else {
-				nextWeather = rainTime < preDetectTime ? Weather.CLEAR :
-						thunderTime < preDetectTime ? Weather.THUNDER : Weather.RAIN;
-			}
-		} else {  //clear...
-			int clearWeatherTime = data.getClearWeatherTime() / 20;
-			if (clearWeatherTime != 0) {  // Notice that only '/weather clear' can set clearTime to non-zero
-				nextWeather = clearWeatherTime < preDetectTime ? Weather.RAIN : Weather.CLEAR;
-			} else {
-				nextWeather = rainTime > preDetectTime ? Weather.CLEAR :
-						rainTime < thunderTime ? Weather.RAIN : Weather.THUNDER;
-			}
-		}
-		if (nextWeather != currentWeather) {
-			currentWeather = nextWeather;
-			return true;
-		}
-		return false;
 	}
 
 	/**
@@ -176,12 +135,6 @@ public class Data {
 
 	public String getDebugString() {
 		return "[SFCR] wc:" + isWeatherChange + ", bc:" + isBiomeChange + ", wd:" + densityByWeather + ", bd:" + densityByBiome;
-	}
-
-	public enum Weather {
-		CLEAR,
-		RAIN,
-		THUNDER
 	}
 
 }

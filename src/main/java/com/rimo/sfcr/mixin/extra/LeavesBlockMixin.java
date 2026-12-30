@@ -1,8 +1,8 @@
 package com.rimo.sfcr.mixin.extra;
 
+import com.rimo.sfcr.api.SfcrApi;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.sugar.Local;
-import com.rimo.sfcr.Client;
 import com.rimo.sfcr.Common;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.LeavesBlock;
@@ -16,7 +16,7 @@ public abstract class LeavesBlockMixin {
 			target = "Lnet/minecraft/world/level/Level;isRainingAt(Lnet/minecraft/core/BlockPos;)Z"))
 	private static boolean sfcr$disableDrippingWater(boolean original, @Local(argsOnly = true, ordinal = 0) BlockPos pos) {
 		if (original &&
-				Common.CONFIG.isEnableCloudRain() && Client.isNoCloudCovered(pos.getX(),  pos.getY(), pos.getZ()))
+				Common.CONFIG.isEnableCloudRain() && SfcrApi.getInstance().CLOUDS.isNoCloudCovered(null, pos.getX(), pos.getY(), pos.getZ()))
 			return false;
 		return original;
 	}

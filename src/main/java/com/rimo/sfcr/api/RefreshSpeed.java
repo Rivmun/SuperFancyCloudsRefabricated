@@ -1,8 +1,8 @@
-package com.rimo.sfcr.config;
+package com.rimo.sfcr.api;
 
 import net.minecraft.network.chat.Component;
 
-public enum CloudRefreshSpeed {
+public enum RefreshSpeed {
 	VERY_SLOW(40, Component.translatable("text.sfcr.enum.cloudRefreshSpeed.VERY_SLOW")),
 	SLOW(30, Component.translatable("text.sfcr.enum.cloudRefreshSpeed.SLOW")),
 	NORMAL(20, Component.translatable("text.sfcr.enum.cloudRefreshSpeed.NORMAL")),
@@ -12,7 +12,7 @@ public enum CloudRefreshSpeed {
 	private final int value;
 	private final Component name;
 
-	CloudRefreshSpeed(int value, Component name) {
+	RefreshSpeed(int value, Component name) {
 		this.value = value;
 		this.name = name;
 	}

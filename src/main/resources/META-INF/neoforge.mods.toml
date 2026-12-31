@@ -47,6 +47,13 @@ side="CLIENT"
 [[dependencies.${mod_id}]]
 modId="sereneseasons"
 type="optional"
-versionRange="[${sereneseasons},)"
+versionRange="[1.0,)"
+ordering="NONE"
+side="CLIENT"
+
+[[dependencies.${mod_id}]]
+modId="particlerain"
+type="optional"
+versionRange="[${particlerain_min_version},)"
 ordering="NONE"
 side="CLIENT"

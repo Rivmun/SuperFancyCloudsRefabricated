@@ -40,8 +40,6 @@ tasks.named<ProcessResources>("processResources") {
         this["renderPipelinesMixin"] = if (sc.current.parsed < "26.4") "\"RenderPipelinesMixin\"," else ""
 
         // insert deps
-        this["particlerain_deps"] = "\"particlerain\": \">=${prop("particlerain_min_version")}\","
-        this["sereneseasons_deps"] = ""
     }
 
     filesMatching(listOf("fabric.mod.json", "${prop("mod.id")}.mixins.json")) {

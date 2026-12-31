@@ -40,8 +40,8 @@
     "minecraft": "${version_range}"
   },
   "suggests": {
-    ${particlerain_deps}
-    ${sereneseasons_deps}
+    "particlerain": ">=${particlerain_min_version}",
+    "sereneseasons": "*",
     "cloth-config2":">=${cloth}",
     "modmenu": "*",
     "distanthorizons": ">=${distanthorizons_min_version}"

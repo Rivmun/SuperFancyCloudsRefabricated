@@ -41,7 +41,7 @@ tasks.named<ProcessResources>("processResources") {
         this["neoforge_min_version"] = prop("neoforge_min_version")
         this["cloth"] =         prop("deps.cloth")
         this["distanthorizons_min_version"] = prop("distanthorizons_min_version")
-        this["sereneseasons"] = prop("deps.sereneseasons")
+        this["particlerain_min_version"] = prop("particlerain_min_version")
 
         // insert version-specific mixins
         this["ServerLevelAccessor"] = ""
@@ -81,6 +81,8 @@ dependencies {
 //    compileOnly("maven.modrinth:serene-seasons:${property("deps.sereneseasons")}")
     //Iris
     compileOnly("maven.modrinth:iris:${property("deps.iris")}-neoforge")
+    //particle rain
+    compileOnly("maven.modrinth:particle-rain:${property("deps.particlerain")}")
 }
 
 tasks {

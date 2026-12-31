@@ -1,6 +1,7 @@
 # 2.9.6
 - Refactor sampler to fix NCNR logically function get weird result causing by concurrent violation.
   - Now NCNR logically function no longer 'experimental'.
+- Open compatibility for ParticleRain on Neoforge (Congratulate they're release full fox version :)
 - Large internal refactor, to reorganize code structure. And
 ### Introducing SFCR API v1
 For developer, use 'com.rimo.sfcr.api.SfcrApi' to access SFCR subsystem.

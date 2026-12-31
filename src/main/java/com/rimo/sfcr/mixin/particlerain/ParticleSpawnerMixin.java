@@ -1,4 +1,3 @@
-//? if fabric {
 package com.rimo.sfcr.mixin.particlerain;
 
 import com.rimo.sfcr.api.SfcrApi;
@@ -46,4 +45,3 @@ public abstract class ParticleSpawnerMixin {
 		return original.call(instance);
 	}
 }
-//? }

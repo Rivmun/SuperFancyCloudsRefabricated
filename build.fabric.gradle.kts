@@ -31,6 +31,7 @@ tasks.named<ProcessResources>("processResources") {
         this["version_range"] = prop("version_range")
         this["cloth"] =         prop("deps.cloth")
         this["distanthorizons_min_version"] = prop("distanthorizons_min_version")
+        this["particlerain_min_version"] = prop("particlerain_min_version")
 
         //this["access_widener"] = "${prop("mod.id")}.accesswidener"
 
@@ -40,8 +41,6 @@ tasks.named<ProcessResources>("processResources") {
         this["renderPipelinesMixin"] = if (sc.current.parsed < "26.4") "\"RenderPipelinesMixin\"," else ""
 
         // insert deps
-        this["particlerain_deps"] = "\"particlerain\": \">=${prop("particlerain_min_version")}\","
-        this["sereneseasons_deps"] = "\"sereneseasons\": \">=${prop("deps.sereneseasons")}\","
     }
 
     filesMatching(listOf("fabric.mod.json", "${prop("mod.id")}.mixins.json")) {

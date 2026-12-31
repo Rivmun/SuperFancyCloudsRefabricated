@@ -20,7 +20,7 @@ public abstract class ClientLevelMixin {
 			target = "Lnet/minecraft/client/multiplayer/ClientLevel;getPrecipitationAt(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/biome/Biome$Precipitation;"))
 	private Biome.Precipitation sfcr$redirectPrecipitation(Biome.Precipitation original, @Local(ordinal = 2) BlockPos pos) {
 		if (original != Biome.Precipitation.NONE &&
-				Common.CONFIG.isEnableCloudRain() && SfcrApi.getInstance().CLOUDS.isNoCloudCovered(null, pos.getX(), pos.getY(), pos.getZ()))
+				Common.CONFIG.isEnableCloudRain() && SfcrApi.getInstance().CLOUDS.isNoCloudCovered(null, pos.getX(), pos.getY(), pos.getZ() + 1))
 			return Biome.Precipitation.NONE;
 		return original;
 	}

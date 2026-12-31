@@ -33,7 +33,7 @@ public abstract class WeatherEffectRendererMixin {
 
 	@Unique private Biome.Precipitation sfcr$get(Biome.Precipitation original, BlockPos pos) {
 		if (original != Biome.Precipitation.NONE &&
-				Common.CONFIG.isEnableCloudRain() && SfcrApi.getInstance().CLOUDS.isNoCloudCovered(null, pos.getX(), pos.getY(), pos.getZ()))
+				Common.CONFIG.isEnableCloudRain() && SfcrApi.getInstance().CLOUDS.isNoCloudCovered(null, pos.getX(), pos.getY(), pos.getZ() + 1))
 			return Biome.Precipitation.NONE;
 		return original;
 	}

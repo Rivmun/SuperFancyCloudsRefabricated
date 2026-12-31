@@ -6,9 +6,11 @@ import com.rimo.sfcr.config.ConfigScreen;
 import com.rimo.sfcr.core.Renderer;
 import com.rimo.sfcr.core.RendererDHCompat;
 import com.rimo.sfcr.event.EventClient;
+import com.rimo.sfcr.VersionUtil;
 import com.rimo.sfcr.event.WeatherBroadcastListener;
 import com.rimo.sfcr.network.NetworkClient;
 import net.minecraft.client.Minecraft;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
@@ -79,19 +81,28 @@ public class Client {
 	}
 
 	public static void updateDebugString() {
-		if (! Minecraft.getInstance().isLocalServer()) {
+		Minecraft minecraft = Minecraft.getInstance();
+		if (! minecraft.isLocalServer()) {
 			debugString = "[SFCR] pos debug not available in remote game.";
 			return;
 		}
-		Level level = Minecraft.getInstance().level;
+		Level level = minecraft.level;
 		if (level == null)
 			return;
 		//~ if < 26.2 '.mainCamera()' -> '.getMainCamera()'
-		Vec3 pos = Minecraft.getInstance().gameRenderer.mainCamera().position();
+		Vec3 pos = minecraft.gameRenderer.mainCamera().position();
+		ServerLevel serverLevel = minecraft.hasSingleplayerServer()
+			? VersionUtil.findLevel(minecraft.getSingleplayerServer(), level.dimension().identifier())
+			: null;
 		IClouds api = SfcrApi.getInstance().CLOUDS;
-		boolean debugIsCloud = api.isCloud(level, pos.x, pos.y, pos.z);
+		boolean debugIsCloud = api.isCloud(serverLevel, pos.x, pos.y, pos.z);
 		boolean debugIsCloudClient = api.isCloud(null, pos.x, pos.y, pos.z);
-		debugString = "[SFCR] isCloud:" + debugIsCloud + ", isCloudClient:" + debugIsCloudClient;
+		boolean debugIsCloudCovered = !api.isNoCloudCovered(serverLevel, pos.x, pos.y, pos.z);
+		boolean debugIsCloudCoveredClient = !api.isNoCloudCovered(null, pos.x, pos.y, pos.z);
+		debugString = "[SFCR] C(s):" + (serverLevel == null ? "NaN" : debugIsCloud) +
+				", C(c):" + debugIsCloudClient +
+				", NC(s):" + (serverLevel == null ? "NaN" : debugIsCloudCovered) +
+				", NC(c):" + debugIsCloudCoveredClient;
 	}
 
 	public static String getDebugString() {

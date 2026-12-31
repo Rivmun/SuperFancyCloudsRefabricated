@@ -101,7 +101,7 @@ public class Sampler {
 		GridPos grid = snapshot.transformToGridPos(x, y, z);
 		if (grid == null)
 			return false;
-		if (grid.y() <= 0 || grid.y() > snapshot.cloudThick())
+		if (grid.y() < 0 || grid.y() >= snapshot.cloudThick())
 			return false;
 		return isGridHasCloud(grid.x(), grid.y(), grid.z(), DENSITY_DATA.densityByWeather, DensityData.DEFAULT_BIOME_DENSITY, snapshot);
 	}
@@ -291,7 +291,7 @@ public class Sampler {
 				return null;
 			return new GridPos(
 					(int) Math.floor((x + level().getGameTime() * 0.03F) / cloudBlockSize()),
-					(int) ((y - cloudHeight()) / cloudBlockSize() * 2),
+					(int) Math.floor((y - cloudHeight()) / cloudBlockSize() * 2),
 					(int) Math.floor(z / cloudBlockSize() + 0.33F)
 			);
 		}

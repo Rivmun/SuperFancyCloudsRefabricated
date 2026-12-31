@@ -177,7 +177,7 @@ public class Renderer {
 		if (! cloudGrid.isInCloudGrid(pos[0], pos[1]) || pos[2] > cloudGrid.height())
 			return false;
 
-		for (int i = 0; i < cloudGrid.height(); i++) {
+		for (int i = cloudGrid.height() - 1; i >= 0; i--) {
 			if (cloudGrid.grids[pos[0]][pos[1]][i])
 				return pos[2] <= i;
 		}

@@ -27,8 +27,6 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLevelEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
-//~ if = 1.21.11 'ClientCommands' -> 'ClientCommandManager'
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -101,11 +99,7 @@ public class Platform implements ModInitializer {
 		public void onInitializeClient() {
 			ClientLifecycleEvents.CLIENT_STARTED.register(client -> Client.init());
 			ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> {
-				//~ if = 1.21.11 'ClientCommands' -> 'ClientCommandManager'
-				dispatcher.register(ClientCommands.literal(Common.MOD_ID + "config").executes(context1 -> {
-					Client.openConfigScreen();
-					return 1;
-				}));
+					Client.registerClientCommands(dispatcher);
 			});
 			ClientPlayNetworking.registerGlobalReceiver(WeatherPayload.TYPE, (payload, context) ->
 					Client.NETWORK.handleWeatherPayload(payload)

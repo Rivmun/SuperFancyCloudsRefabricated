@@ -12,7 +12,6 @@ import com.rimo.sfcr.network.WeatherPayload;
 import com.rimo.sfcr.config.ConfigScreen;
 import com.rimo.sfcr.config.MissingConfigLibScreen;
 import net.minecraft.client.Minecraft;
-import net.minecraft.commands.Commands;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -142,12 +141,7 @@ public class Platform {
 		}
 		@SubscribeEvent
 		public static void registerCommand(RegisterClientCommandsEvent event) {
-			if (! ModList.get().isLoaded("cloth_config"))
-				return;
-			event.getDispatcher().register(Commands.literal(Common.MOD_ID + "config").executes(context -> {
-				Client.openConfigScreen();
-				return 1;
-			}));
+			Client.registerClientCommands(event.getDispatcher());
 		}
 		@SubscribeEvent
 		public static void registerPayload(RegisterPayloadHandlersEvent event) {

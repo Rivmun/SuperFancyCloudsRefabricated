@@ -1,12 +1,13 @@
 package com.rimo.sfcr;
 
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.rimo.sfcr.api.IClouds;
 import com.rimo.sfcr.api.SfcrApi;
 import com.rimo.sfcr.config.ConfigScreen;
 import com.rimo.sfcr.core.Renderer;
 import com.rimo.sfcr.core.RendererDHCompat;
 import com.rimo.sfcr.event.EventClient;
-import com.rimo.sfcr.VersionUtil;
 import com.rimo.sfcr.event.WeatherBroadcastListener;
 import com.rimo.sfcr.network.NetworkClient;
 import net.minecraft.client.Minecraft;
@@ -64,20 +65,27 @@ public class Client {
 		WEATHER_BROADCAST.register(CONFIG.getWeatherPreDetectTime(), BROADCAST_ACTION);  // refresh build-in prediction horizon
 	}
 
-	public static void openConfigScreen() {
-		Minecraft mc = Minecraft.getInstance();
-		if (!PLATFORM.isModLoaded(PLATFORM.getClothID())) {
-			if (mc.player != null) {
-				VersionUtil.sendMessage(mc.player,
-						Component.translatable("text.traceableprint.config.missing_dependency").getString());
+	@SuppressWarnings({"unchecked", "rawtypes"})
+	public static void registerClientCommands(CommandDispatcher<?> dispatcher) {
+		((CommandDispatcher) dispatcher).register(LiteralArgumentBuilder.literal(Common.MOD_ID + "config").executes(context -> {
+			Minecraft client = Minecraft.getInstance();
+			if (PLATFORM.isModLoaded(PLATFORM.getClothID())) {
+				// CAUTION: use .execute() instead of directly setScreen, otherwise screen will be instantly wipeout on Fabric when chatbox closed.
+				client.execute(() -> {
+					//? if >= 26.2 {
+					client.gui.setScreen(new ConfigScreen().build(client.gui.screen()));
+					//? } else {
+					/*client.setScreen(new ConfigScreen().build(client.screen));*/
+					//? }
+				});
+			} else {
+				if (client.player != null) {
+					VersionUtil.sendMessage(client.player,
+							Component.translatable("text.traceableprint.config.missing_dependency").getString());
+				}
 			}
-			return;
-		}
-		//? if >=26.2 {
-		mc.gui.setScreen(new ConfigScreen().build(mc.gui.screen()));
-		//? } else {
-		/*mc.setScreen(new ConfigScreen().build(mc.screen));
-		*///? }
+			return 1;
+		}));
 	}
 
 	public static void updateDebugString() {

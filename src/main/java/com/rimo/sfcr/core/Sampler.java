@@ -90,7 +90,7 @@ public class Sampler {
 		if (grid == null)
 			return false;
 		for (int i = snapshot.cloudThick() - 1; i >= 0; i--) {
-			if (isGridHasCloud(grid.x(), i, grid.z(), Common.DENSITY_DATA.densityByWeather, DensityData.DEFAULT_BIOME_DENSITY, snapshot))
+			if (isGridHasCloud(grid.x(), i, grid.z(), DENSITY_DATA.densityByWeather, DensityData.DEFAULT_BIOME_DENSITY, snapshot))
 				return grid.y() <= i;
 		}
 		return false;
@@ -158,8 +158,8 @@ public class Sampler {
 				cache.densityMultiplier = snapshot.getDensityMultiplier(time, snapshot.densityBySeason());
 				cache.timeOffset = time / 20.0;
 
-				if (isBiomeDetectByChunk(snapshot, cache)) {  // client/server side are different on biome detect.
-					BlockPos pos = findSuitableBlockPos(blockX, blockZ, snapshot, cache);
+				if (sampleBiomePerColumn(snapshot)) {  // biome sampling are different between server / client...
+					BlockPos pos = findSuitableBlockPos(blockX, blockZ, snapshot);
 					densityByBiome = snapshot.getBiomeDensityOrDefault(pos, densityByBiome);
 				}
 				cache.thresholdF = snapshot.thresholdFormula(densityByWeather, densityByBiome);
@@ -180,25 +180,58 @@ public class Sampler {
 		return snapshot.getCloudSampleProxy(cache.timeOffset, x, y, z, densityByWeather) * cache.densityMultiplier > cache.thresholdF;
 	}
 
-	protected boolean isBiomeDetectByChunk(Snapshot snapshot, GridCache cache) {
-		return snapshot.biomeByChunk() && cache.chunkLoaded;
+	/**
+	 * ServerSide: cannot ensure which player pos it will use, we only call level.getBiome directly.<br>
+	 * Verified vanilla's getBiome is pure noise math, no risk of chunk IO. So this solution is permitted.
+	 */
+	protected boolean sampleBiomePerColumn(Snapshot snapshot) {
+		return true;
 	}
 
-	protected BlockPos findSuitableBlockPos(int blockX, int blockZ, Snapshot snapshot, GridCache cache) {
-		int topY = snapshot.level().getHeight(Heightmap.Types.MOTION_BLOCKING, blockX, blockZ);
-		return new BlockPos(blockX, topY, blockZ);
+	/**
+	 * ServerSide: biomeType is affected by Y, use level.getHeight to get surface biome.<br>
+	 * But getHeight will return 0/minY when chunk unloaded (verified by AI digging), in that case we use level.getSeaLevel as Y pos.
+	 */
+	protected @Nullable BlockPos findSuitableBlockPos(int blockX, int blockZ, Snapshot snapshot) {
+		Level level = snapshot.level();
+		if (level.hasChunk(blockX / 16, blockZ / 16))
+			return new BlockPos(blockX, level.getHeight(Heightmap.Types.MOTION_BLOCKING, blockX, blockZ), blockZ);
+		return new BlockPos(blockX, level.getSeaLevel(), blockZ);
 	}
 
 	public static class Client extends Sampler {
+		/**
+		 * ClientSide: provide some switchers to improved visual effect, we must resolve them.<br>
+		 * If biomeByChunk is disabled, use DensityData.densityByBiome (get from player pos).
+		 * It's input param of isGridHasCloud, so in this case we do nothing on biome sampling.<br>
+		 * @see Client#findSuitableBlockPos
+		 */
 		@Override
-		protected boolean isBiomeDetectByChunk(Snapshot snapshot, GridCache cache) {  // if chunk unloaded, run only client and useLoadedChunk.
-			return snapshot.biomeByChunk() && (cache.chunkLoaded || snapshot.biomeUseLoadedChunk());
+		protected boolean sampleBiomePerColumn(Snapshot snapshot) {
+			return snapshot.biomeByChunk();
 		}
 
+		/**
+		 * ClientSide: biome sampling can be smoother when use loaded chunk, we provide this switcher.<br>
+		 * If biomeUseLoadedChunk is
+		 * <ul>
+		 * <li><b>off</b>, simply level.getBiome is enough, see {@link Sampler#findSuitableBlockPos};</li>
+		 * <li><b>on</b>, still 2 case: if chunk was
+		 *   <ul>
+		 *   <li><b>loaded</b>, as same as biomeUseLoadedChunk is off;</li>
+		 *   <li><b>unloaded</b>, step from cloudPos to playerPos to find first loaded chunk, get its biome.
+		 *       in this case we also limited step count to prevent player change their pos leads dead loop, when step is running.</li>
+		 *   </ul>
+		 * </li>
+		 * </ul>
+		 */
 		@Override
-		protected @Nullable BlockPos findSuitableBlockPos(int blockX, int blockZ, Snapshot snapshot, GridCache cache) {
+		protected @Nullable BlockPos findSuitableBlockPos(int blockX, int blockZ, Snapshot snapshot) {
+			if (!snapshot.biomeUseLoadedChunk())
+				return super.findSuitableBlockPos(blockX, blockZ, snapshot);
+
 			Level level = snapshot.level();
-			if (cache.chunkLoaded) {
+			if (level.hasChunk(blockX / 16, blockZ / 16)) {
 				int topY = level.getHeight(Heightmap.Types.MOTION_BLOCKING, blockX, blockZ);
 				return new BlockPos(blockX, topY, blockZ);
 			}

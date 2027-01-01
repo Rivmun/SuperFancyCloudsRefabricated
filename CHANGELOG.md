@@ -1,6 +1,8 @@
 # 2.9.6
 - Refactor sampler to fix NCNR logically function get weird result causing by concurrent violation.
   - Now NCNR logically function no longer 'experimental'.
+- Fix '/sfcrconfig' not working on Fabric since 2.9.5.
+- Fix biomeFilterList not working since 2.0.
 - Open compatibility for ParticleRain on Neoforge (Congratulate they're release full fox version :)
 - Large internal refactor, to reorganize code structure. And
 ### Introducing SFCR API v1

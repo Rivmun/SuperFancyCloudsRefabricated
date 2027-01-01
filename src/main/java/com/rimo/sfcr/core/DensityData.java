@@ -56,7 +56,7 @@ public class DensityData {
 			if (! isBiomeByChunk) {		//Hasn't effected if use chunk data.
 				BlockPos pos = player.blockPosition();
 				Holder<Biome> biome = level.getBiome(pos);
-				if (CONFIG.isFilterListHasBiome(biome))
+				if (! CONFIG.isFilterListHasBiome(biome))
 					targetDownFall = CONFIG.getDownfall(biome.value().getPrecipitationAt(pos, level.getSeaLevel()));
 				isBiomeChange = densityByBiome != targetDownFall;
 			}

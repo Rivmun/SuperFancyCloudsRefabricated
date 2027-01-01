@@ -1,16 +1,13 @@
 package com.rimo.sfcr.core;
 
-import com.rimo.sfcr.Common;
 import com.rimo.sfcr.config.Config;
 import com.rimo.sfcr.config.SharedConfig;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.synth.SimplexNoise;
 import net.minecraft.util.RandomSource;
@@ -334,19 +331,13 @@ public class Sampler {
 		}
 
 		boolean isFilterListHasBiome(Holder<Biome> biome) {
-			if (biomeFilterList().contains(biome.unwrapKey().orElse(Biomes.THE_VOID).identifier().toString()))
-				return true;
-			for (TagKey<Biome> tag : biome.tags().toList()) {
-				if (biomeFilterList().contains("#" + tag.location().toString()))
-					return true;
-			}
-			return false;
+			return SharedConfig.isFilterListHasBiome(biome, biomeFilterList());
 		}
 
-		float getDownfall(Biome.Precipitation precipitation) {
-			if (precipitation.equals(Biome.Precipitation.SNOW))
+		float getDownfall(Biome.Precipitation p) {
+			if (p.equals(Biome.Precipitation.SNOW))
 				return snowDensity() / 100f;
-			if (precipitation.equals(Biome.Precipitation.RAIN))
+			if (p.equals(Biome.Precipitation.RAIN))
 				return rainDensity() / 100f;
 			return noneDensity() / 100f;
 		}

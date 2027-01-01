@@ -182,18 +182,19 @@ public class SharedConfig implements com.rimo.sfcr.api.ISharedConfig {
 	}
 
 	public boolean isFilterListHasBiome(Holder<Biome> biome) {
-		boolean isHas = false;
-		if (this.getBiomeFilterList().contains(biome.unwrapKey().orElse(Biomes.THE_VOID).identifier().toString())) {
-			isHas = true;
+		return isFilterListHasBiome(biome, this.biomeFilterList);
+	}
+
+	public static boolean isFilterListHasBiome(Holder<Biome> biome, List<String> list) {
+		if (list.contains(biome.unwrapKey().orElse(Biomes.THE_VOID).identifier().toString())) {
+			return true;
 		} else {
 			for (TagKey<Biome> tag : biome.tags().toList()) {
-				if (this.getBiomeFilterList().contains("#" + tag.location().toString())) {
-					isHas = true;
-					break;
-				}
+				if (list.contains("#" + tag.location().toString()))
+					return true;
 			}
 		}
-		return isHas;
+		return false;
 	}
 
 	public float getDownfall(Biome.Precipitation i) {

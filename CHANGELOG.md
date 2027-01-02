@@ -4,7 +4,7 @@
 - Fix '/sfcrconfig' not working on Fabric since 2.9.5.
 - Fix biomeFilterList not working since 2.0.
 - Open compatibility for ParticleRain on Neoforge (Congratulate they're release full fox version :)
-- Large internal refactor, to reorganize code structure. And
+- **Large internal refactor**, to reorganize code structure. And--
 ### Introducing SFCR API v1
 For developer, use 'com.rimo.sfcr.api.SfcrApi' to access SFCR subsystem.
 - SfcrApi.CLOUDS: isCloud/isNoCloudCovered for scan SFCR cloud grid status.

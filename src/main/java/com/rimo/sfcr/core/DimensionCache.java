@@ -10,6 +10,12 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import static com.rimo.sfcr.Common.*;
 
+/**
+ * Runtime custom dimension config/sampler cache manager<br>
+ * cached each loaded dimension config/sampler instance for clouds statu sync between client/server,
+ *  to reduce IO pressure and provide cloud statu sampling on logical side.<br>
+ *  Instantiated and held in {@link Common#DIMENSION}.
+ */
 public final class DimensionCache {
 	public record DimensionData(@Nullable SharedConfig config, Sampler sampler) {}
 	private final ConcurrentHashMap<ServerLevel, DimensionData> DIMENSION_CACHE = new ConcurrentHashMap<>();

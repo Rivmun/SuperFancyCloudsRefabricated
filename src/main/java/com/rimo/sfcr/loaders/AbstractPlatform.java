@@ -10,7 +10,7 @@ import java.util.Objects;
  * <b>Platform Abstract Layer</b><br>
  * Platform specific function calls out of loaders package must go through this layer,
  *  to make code completely consistent between platforms at the bytecode level,
- *  then the Forgix plugin can merge them into one.<br>
+ *  then the Forgix plugin can merge them into one. (on the unobf version)<br>
  * Each loader's {@code Platform} class extends and implements this, so {@link #instance} is
  *  auto-assigned by the protected constructor <b>only once</b> (more than once throws).<br>
  * Then the static {@code AbstractPlatform.getInstance()} can be accessed at anywhere.<br>

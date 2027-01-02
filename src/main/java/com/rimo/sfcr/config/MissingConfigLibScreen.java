@@ -6,6 +6,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
+import static com.rimo.sfcr.VersionUtil.t;
+
 /**
  * A simple screen to notify player install Cloth Config, not just ClassNotFound in Modmenu button.
  */
@@ -21,7 +23,7 @@ public class MissingConfigLibScreen extends Screen {
 	protected void init() {
 		super.init();
 		MultiLineTextWidget label = new MultiLineTextWidget(
-				Component.translatable("text.traceableprint.config.missing_dependency"), this.font)
+				t("config.missing_dependency"), this.font)
 				.setMaxWidth(this.width - 60);
 		label.setX((this.width - label.getWidth()) / 2);
 		label.setY(this.height / 2 - 24);

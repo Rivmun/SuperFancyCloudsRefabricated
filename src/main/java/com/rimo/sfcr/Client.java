@@ -13,12 +13,11 @@ import com.rimo.sfcr.loaders.AbstractPlatform;
 import com.rimo.sfcr.network.NetworkClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 import static com.rimo.sfcr.Common.*;
-import static com.rimo.sfcr.PlatformUtil.PLATFORM;
+import static com.rimo.sfcr.VersionUtil.t;
 
 public class Client {
 	/**
@@ -79,8 +78,7 @@ public class Client {
 				});
 			} else {
 				if (client.player != null) {
-					VersionUtil.sendMessage(client.player,
-							Component.translatable("text.traceableprint.config.missing_dependency").getString());
+					VersionUtil.sendMessage(client.player, t("config.missing_dependency").getString());
 				}
 			}
 			return 1;

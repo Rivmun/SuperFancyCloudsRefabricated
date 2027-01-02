@@ -26,7 +26,7 @@ public class VersionUtil {
 	}
 
 	public static void sendSystemMessage(CommandContext<CommandSourceStack> c, String message) {
-		c.getSource().sendSystemMessage(Component.nullToEmpty(message));
+		c.getSource().sendSystemMessage(p(message));
 	}
 
 	public static @Nullable ServerLevel findLevel(MinecraftServer server, Identifier id) {
@@ -38,9 +38,18 @@ public class VersionUtil {
 
 	public static void sendMessage(Player player, String message) {
 		//? if = 1.21.11 {
-		/*player.displayClientMessage(Component.nullToEmpty(message), false);
+		/*player.displayClientMessage(p(message), false);
 		*///? } else {
-		player.sendSystemMessage(Component.nullToEmpty(message));
+		player.sendSystemMessage(p(message));
 		//? }
 	}
+
+	public static Component t(String key, Object... args) {
+		return Component.translatable("text.sfcr." + key, args);
+	}
+
+	public static Component p(String string) {
+		return Component.nullToEmpty(string);
+	}
+
 }

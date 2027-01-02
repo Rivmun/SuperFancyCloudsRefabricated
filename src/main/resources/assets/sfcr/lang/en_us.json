@@ -60,10 +60,10 @@
 	"text.sfcr.option.densityChangingSpeed.@Tooltip": "Higher speed will make the density\nchange incoherently.",
 	"text.sfcr.option.enableSmoothChange": "Smooth Change (Experimental)",
 	"text.sfcr.option.enableSmoothChange.@Tooltip": "§4WARNING§r:\nBad visual and high hardware performance impact!!!\nThis function is abandoned cuz' I can handle translucent display.\nMore information see in Source.",
-	"text.autoconfig.sfcr.option.precipitationDensity.@PrefixText": "Biome Density Settings: Set cloud density in different area",
-	"text.autoconfig.sfcr.option.snowDensity": "- Snowy Area",
-	"text.autoconfig.sfcr.option.rainPrecipitationDensity": "- Rainy Area",
-	"text.autoconfig.sfcr.option.noneDensity": "- Other (nothing) Area",
+	"text.sfcr.option.precipitationDensity.@PrefixText": "Biome Density Settings: Set cloud density in different area",
+	"text.sfcr.option.snowDensity": "- Snowy Area",
+	"text.sfcr.option.rainPrecipitationDensity": "- Rainy Area",
+	"text.sfcr.option.noneDensity": "- Other (nothing) Area",
 	"text.sfcr.option.isBiomeDensityByChunk": "Biome Detect From Chunk",
 	"text.sfcr.option.isBiomeDensityByChunk.@Tooltip": "Biome detect use chunks' biome instead of player's current biome.\nCan improve accuracy and rationality of cloud gen.\nSupported by chunk view distance.",
 	"text.sfcr.option.isBiomeDensityUseLoadedChunk": "- Use Loaded Chunk",
@@ -106,5 +106,5 @@
 	"text.sfcr.frame": "%s frame(s)",
 	"text.sfcr.disabled": "Disabled",
 
-	"text.traceableprint.config.missing_dependency": "Cloth Config is required to open this config screen.\nInstall it and try again."
+	"text.sfcr.config.missing_dependency": "Cloth Config is required to open this config screen.\nInstall it and try again."
 }

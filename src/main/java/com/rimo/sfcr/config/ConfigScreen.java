@@ -2,6 +2,7 @@ package com.rimo.sfcr.config;
 
 import com.rimo.sfcr.Client;
 import com.rimo.sfcr.Common;
+import com.rimo.sfcr.loaders.AbstractPlatform;
 import com.rimo.sfcr.VersionUtil;
 import com.rimo.sfcr.api.RefreshSpeed;
 import me.shedaniel.clothconfig2.api.ConfigBuilder;
@@ -22,6 +23,8 @@ import java.util.Optional;
 
 import static com.rimo.sfcr.Common.CONFIG;
 import static com.rimo.sfcr.Common.DENSITY_DATA;
+import static com.rimo.sfcr.VersionUtil.p;
+import static com.rimo.sfcr.VersionUtil.t;
 
 public class ConfigScreen {
 	final ConfigBuilder builder = ConfigBuilder.create();
@@ -47,44 +50,44 @@ public class ConfigScreen {
 	public Screen build(Screen parent) {
 		//cull mode
 		BooleanListEntry cullMode = entryBuilder
-				.startBooleanToggle(Component.translatable("text.sfcr.option.cullMode"),
+				.startBooleanToggle(t("option.cullMode"),
 						CONFIG.getEnableViewCulling())
 				.setDefaultValue(false)
-				.setTooltip(Component.translatable("text.sfcr.option.cullMode.@Tooltip"))
+				.setTooltip(t("option.cullMode.@Tooltip"))
 				.setSaveConsumer(CONFIG::setEnableViewCulling)
 				.build();
 		//debug
 		BooleanListEntry debug = entryBuilder
-				.startBooleanToggle(Component.translatable("text.sfcr.option.debug")
+				.startBooleanToggle(t("option.debug")
 						, CONFIG.isEnableDebug())
 				.setDefaultValue(false)
-				.setTooltip(Component.translatable("text.sfcr.option.debug.@Tooltip"))
+				.setTooltip(t("option.debug.@Tooltip"))
 				.setSaveConsumer(CONFIG::setEnableDebug)
 				.build();
 		//dynamic
 		BooleanListEntry enableDynamic = entryBuilder
-				.startBooleanToggle(Component.translatable("text.sfcr.option.enableWeatherDensity")
+				.startBooleanToggle(t("option.enableWeatherDensity")
 						, CONFIG.isEnableDynamic())
 				.setDefaultValue(true)
-				.setTooltip(Component.translatable("text.sfcr.option.enableWeatherDensity.@Tooltip"))
+				.setTooltip(t("option.enableWeatherDensity.@Tooltip"))
 				.setSaveConsumer(CONFIG::setEnableDynamic)
 				.build();
 		BooleanListEntry ncnr = entryBuilder
-				.startBooleanToggle(Component.translatable("text.sfcr.option.isCloudRain")
+				.startBooleanToggle(t("option.isCloudRain")
 						, CONFIG.isEnableCloudRain())
 				.setDefaultValue(false)
-				.setTooltip(Component.translatable("text.sfcr.option.isCloudRain.@Tooltip"))
+				.setTooltip(t("option.isCloudRain.@Tooltip"))
 				.setSaveConsumer(CONFIG::setEnableCloudRain)
 				.build();
 		BooleanListEntry enableServer = entryBuilder
-				.startBooleanToggle(Component.translatable("text.sfcr.option.enableServer")
+				.startBooleanToggle(t("option.enableServer")
 						, CONFIG.isEnableServer())
 				.setDefaultValue(true)
-				.setTooltip(Component.translatable("text.sfcr.option.enableServer.@Tooltip"))
+				.setTooltip(t("option.enableServer.@Tooltip"))
 				.setSaveConsumer(CONFIG::setEnableServer)
 				.build();
 		BooleanListEntry deleteAfterQuit = entryBuilder
-				.startBooleanToggle(Component.translatable("text.sfcr.option.deleteDimensionAfterQuit",
+				.startBooleanToggle(t("option.deleteDimensionAfterQuit",
 								Component.translatable("text.cloth-config.save_and_done")),
 						false)
 				.setDefaultValue(false)
@@ -92,26 +95,26 @@ public class ConfigScreen {
 				.setDisplayRequirement(Requirement.isTrue(() -> isCustomDimension))
 				.build();
 		BooleanListEntry dhCompat = entryBuilder
-				.startBooleanToggle(Component.translatable("text.sfcr.option.dHCompat"),
+				.startBooleanToggle(t("option.dHCompat"),
 						CONFIG.isEnableDHCompat())
 				.setDefaultValue(false)
-				.setTooltip(Component.translatable("text.sfcr.option.dHCompat.@Tooltip"))
+				.setTooltip(t("option.dHCompat.@Tooltip"))
 				.setSaveConsumer(CONFIG::setEnableDHCompat)
-				.setRequirement(Requirement.isTrue(() -> Client.isDistantHorizonsLoaded))
+				.setRequirement(Requirement.isTrue(() -> AbstractPlatform.getInstance().isDistantHorizonsLoaded()))
 				.build();
 		BooleanListEntry isBiomeChunk = entryBuilder
-				.startBooleanToggle(Component.translatable("text.sfcr.option.isBiomeDensityByChunk")
+				.startBooleanToggle(t("option.isBiomeDensityByChunk")
 						, CONFIG.isBiomeDensityByChunk())
 				.setDefaultValue(false)
-				.setTooltip(Component.translatable("text.sfcr.option.isBiomeDensityByChunk.@Tooltip"))
+				.setTooltip(t("option.isBiomeDensityByChunk.@Tooltip"))
 				.setSaveConsumer(CONFIG::setBiomeDensityByChunk)
 				.build();
 		// (i love it...
 		return builder.setParentScreen(parent)
 				.setTransparentBackground(true)
 				.setTitle(isCustomDimension ?
-						Component.translatable("text.sfcr.title.customDimensionMode", dimensionId) :
-						Component.translatable("text.sfcr.title")
+						t("title.customDimensionMode", dimensionId) :
+						t("title")
 				)
 				.setSavingRunnable(() -> {
 					if (deleteAfterQuit.getValue()) {  // delete custom dimension config
@@ -136,26 +139,26 @@ public class ConfigScreen {
 					DENSITY_DATA.setConfig(CONFIG);
 					Client.applyConfigChange(oldEnableDHCompat, oldEnableBottomDim, oldEnableRender);
 				})
-				.setFallbackCategory(builder.getOrCreateCategory(Component.translatable("text.sfcr.category.general"))
+				.setFallbackCategory(builder.getOrCreateCategory(t("category.general"))
 						// Custom Dimension Warning
 						.addEntry(entryBuilder
-								.startTextDescription(Component.translatable("text.sfcr.option.customDimensionMode.@PrefixText",
+								.startTextDescription(t("option.customDimensionMode.@PrefixText",
 										"§b" + dimensionId
 								))
-								.setTooltip(Component.translatable("text.sfcr.option.customDimensionMode.@Tooltip"))
+								.setTooltip(t("option.customDimensionMode.@Tooltip"))
 								.setDisplayRequirement(Requirement.isTrue(() -> isCustomDimension))
 								.build())
 						// Config Override Warning
 						.addEntry(entryBuilder
-								.startTextDescription(Component.translatable("text.sfcr.option.configHasBeenOverride.@PrefixText"))
+								.startTextDescription(t("option.configHasBeenOverride.@PrefixText"))
 								.setDisplayRequirement(Requirement.isTrue(() -> Client.isConfigHasBeenOverride))
 								.build())
 						// enable cloud
 						.addEntry(entryBuilder
-								.startBooleanToggle(Component.translatable("text.sfcr.option.enableMod")
+								.startBooleanToggle(t("option.enableMod")
 										, CONFIG.isEnableRender())
 								.setDefaultValue(true)
-								.setTooltip(Component.translatable("text.sfcr.option.enableMod.@Tooltip"))
+								.setTooltip(t("option.enableMod.@Tooltip"))
 								.setSaveConsumer(CONFIG::setEnableRender)
 								.build())
 						//enable server
@@ -164,244 +167,244 @@ public class ConfigScreen {
 						.addEntry(cullMode)
 						//cull radian multiplier
 						.addEntry(entryBuilder
-								.startIntSlider(Component.translatable("text.sfcr.option.cullRadianMultiplier")
+								.startIntSlider(t("option.cullRadianMultiplier")
 										,(int) (CONFIG.getCullRadianMultiplier() * 10)
 										,5
 										,20)
 								.setDefaultValue(12)
-								.setTextGetter(value -> Component.nullToEmpty(value / 10f + "x"))
-								.setTooltip(Component.translatable("text.sfcr.option.cullRadianMultiplier.@Tooltip"))
+								.setTextGetter(value -> p(value / 10f + "x"))
+								.setTooltip(t("option.cullRadianMultiplier.@Tooltip"))
 								.setDisplayRequirement(Requirement.isTrue(cullMode))
 								.setSaveConsumer(value -> CONFIG.setCullRadianMultiplier(value / 10f))
 								.build())
 						//remesh interval
 						.addEntry(entryBuilder
-								.startIntSlider(Component.translatable("text.sfcr.option.rebuildInterval")
+								.startIntSlider(t("option.rebuildInterval")
 										, CONFIG.getRebuildInterval()
 										,0
 										,30)
 								.setDefaultValue(10)
 								.setTextGetter(value -> value == 0 ?
-										Component.translatable("text.sfcr.disabled") :
-										Component.translatable("text.sfcr.frame", value)
+										t("disabled") :
+										t("frame", value)
 								)
-								.setTooltip(Component.translatable("text.sfcr.option.rebuildInterval.@Tooltip"))
+								.setTooltip(t("option.rebuildInterval.@Tooltip"))
 								.setDisplayRequirement(Requirement.isTrue(cullMode))
 								.setSaveConsumer(CONFIG::setRebuildInterval)
 								.build())
 						//DEBUG
 						.addEntry(debug)
 				)
-				.setFallbackCategory(builder.getOrCreateCategory(Component.translatable("text.sfcr.category.clouds"))
+				.setFallbackCategory(builder.getOrCreateCategory(t("category.clouds"))
 						//cloud height
 						.addEntry(entryBuilder
-								.startIntSlider(Component.translatable("text.sfcr.option.cloudHeight")
+								.startIntSlider(t("option.cloudHeight")
 										, CONFIG.getCloudHeight()
 										,-192
 										,192)
 								.setDefaultValue(0)
 								.setTextGetter(value -> value == 0 ?
-										Component.translatable("text.sfcr.option.cloudHeight.followVanilla") :
-										Component.nullToEmpty(value.toString())
+										t("option.cloudHeight.followVanilla") :
+										p(value.toString())
 								)
-								.setTooltip(Component.translatable("text.sfcr.option.cloudHeight.@Tooltip"))
+								.setTooltip(t("option.cloudHeight.@Tooltip"))
 								.setSaveConsumer(CONFIG::setCloudHeight)
 								.build())
 						//cloud block size
 						.addEntry(entryBuilder
-								.startDropdownMenu(Component.translatable("text.sfcr.option.cloudBlockSize")
+								.startDropdownMenu(t("option.cloudBlockSize")
 										, DropdownMenuBuilder.TopCellElementBuilder.of(CONFIG.getCloudBlockSize(), Integer::parseInt))
 								.setDefaultValue(12)
 								.setSuggestionMode(false)
 								.setSelections(Arrays.asList(8, 12, 16))
-								.setTooltip(Component.translatable("text.sfcr.option.cloudBlockSize.@Tooltip"))
+								.setTooltip(t("option.cloudBlockSize.@Tooltip"))
 								.setSaveConsumer(CONFIG::setCloudBlockSize)
 								.build())
 						//cloud thickness
 						.addEntry(entryBuilder
-								.startIntSlider(Component.translatable("text.sfcr.option.cloudLayerThickness")
+								.startIntSlider(t("option.cloudLayerThickness")
 										, CONFIG.getCloudLayerThickness()
 										,2
 										,65)
 								.setDefaultValue(9)
-								.setTextGetter(value -> Component.nullToEmpty(String.valueOf(value - 1)))
-								.setTooltip(Component.translatable("text.sfcr.option.cloudLayerThickness.@Tooltip"))
+								.setTextGetter(value -> p(String.valueOf(value - 1)))
+								.setTooltip(t("option.cloudLayerThickness.@Tooltip"))
 								.setSaveConsumer(CONFIG::setCloudLayerThickness)
 								.build())
 						//cloud distance
 						.addEntry(entryBuilder
-								.startIntSlider(Component.translatable("text.sfcr.option.cloudRenderDistance")
+								.startIntSlider(t("option.cloudRenderDistance")
 										, CONFIG.getCloudRenderDistance()
 										,31
 										,128)
 								.setDefaultValue(31)
 								.setTextGetter(value -> {
 									if (value == 31)
-										return Component.translatable("text.sfcr.option.cloudHeight.followVanilla");
-									return Component.nullToEmpty(value.toString());
+										return t("option.cloudHeight.followVanilla");
+									return p(value.toString());
 								})
-								.setTooltip(Component.translatable("text.sfcr.option.cloudRenderDistance.@Tooltip"))
+								.setTooltip(t("option.cloudRenderDistance.@Tooltip"))
 								.setSaveConsumer(CONFIG::setCloudRenderDistance)
 								.build())
 						//cloud sample steps
 						.addEntry(entryBuilder
-								.startIntSlider(Component.translatable("text.sfcr.option.sampleSteps")
+								.startIntSlider(t("option.sampleSteps")
 										, CONFIG.getSampleSteps()
 										,1
 										,3)
 								.setDefaultValue(2)
-								.setTextGetter(value -> Component.nullToEmpty(value.toString()))
-								.setTooltip(Component.translatable("text.sfcr.option.sampleSteps.@Tooltip"))
+								.setTextGetter(value -> p(value.toString()))
+								.setTooltip(t("option.sampleSteps.@Tooltip"))
 								.setSaveConsumer(CONFIG::setSampleSteps)
 								.build())
 						//terrain dodge
 						.addEntry(entryBuilder
-								.startBooleanToggle(Component.translatable("text.sfcr.option.enableTerrainDodge")
+								.startBooleanToggle(t("option.enableTerrainDodge")
 										, CONFIG.isEnableTerrainDodge())
 								.setDefaultValue(true)
-								.setTooltip(Component.translatable("text.sfcr.option.enableTerrainDodge.@Tooltip"))
+								.setTooltip(t("option.enableTerrainDodge.@Tooltip"))
 								.setSaveConsumer(CONFIG::setEnableTerrainDodge)
 								.build())
 						//cloud color
 						.addEntry(entryBuilder
-								.startAlphaColorField(Component.translatable("text.sfcr.option.cloudColor")
+								.startAlphaColorField(t("option.cloudColor")
 										, CONFIG.getCloudColor())
 								.setDefaultValue(0xB2FFFFFF)
 								.setSaveConsumer(CONFIG::setCloudColor)
 								.build())
 						//dusk blush
 						.addEntry(entryBuilder
-								.startBooleanToggle(Component.translatable("text.sfcr.option.enableDuskBlush")
+								.startBooleanToggle(t("option.enableDuskBlush")
 										, CONFIG.isEnableDuskBlush())
 								.setDefaultValue(true)
-								.setTooltip(Component.translatable("text.sfcr.option.enableDuskBlush.@Tooltip"))
+								.setTooltip(t("option.enableDuskBlush.@Tooltip"))
 								.setSaveConsumer(CONFIG::setEnableDuskBlush)
 								.build())
 						//bottomDim
 						.addEntry(entryBuilder
-								.startBooleanToggle(Component.translatable("text.sfcr.option.enableBottomDim")
+								.startBooleanToggle(t("option.enableBottomDim")
 										, CONFIG.isEnableBottomDim())
 								.setDefaultValue(true)
-								.setTooltip(Component.translatable("text.sfcr.option.enableBottomDim.@Tooltip"))
+								.setTooltip(t("option.enableBottomDim.@Tooltip"))
 								.setSaveConsumer(CONFIG::setEnableBottomDim)
 								.build())
 				)
-				.setFallbackCategory(builder.getOrCreateCategory(Component.translatable("text.sfcr.category.density"))
+				.setFallbackCategory(builder.getOrCreateCategory(t("category.density"))
 						// threshold
 						.addEntry(entryBuilder
-								.startFloatField(Component.translatable("text.sfcr.option.densityThreshold")
+								.startFloatField(t("option.densityThreshold")
 										, CONFIG.getDensityThreshold())
 								.setDefaultValue(1.3f)
 								.setMax(2f)
 								.setMin(-1f)
-								.setTooltip(Component.translatable("text.sfcr.option.densityThreshold.@Tooltip"))
+								.setTooltip(t("option.densityThreshold.@Tooltip"))
 								.setSaveConsumer(CONFIG::setDensityThreshold)
 								.build())
 						// threshold multiplier
 						.addEntry(entryBuilder
-								.startFloatField(Component.translatable("text.sfcr.option.thresholdMultiplier")
+								.startFloatField(t("option.thresholdMultiplier")
 										, CONFIG.getThresholdMaxReduction())
 								.setDefaultValue(1.5f)
 								.setMax(3f)
 								.setMin(0f)
-								.setTooltip(Component.translatable("text.sfcr.option.thresholdMultiplier.@Tooltip"))
+								.setTooltip(t("option.thresholdMultiplier.@Tooltip"))
 								.setSaveConsumer(CONFIG::setThresholdMaxReduction)
 								.build())
 						//Dynamic
 						.addEntry(enableDynamic)
 						//weather group
 						.addEntry(entryBuilder
-								.startSubCategory(Component.translatable("text.sfcr.option.cloudDensity.@PrefixText"), Arrays.asList(
+								.startSubCategory(t("option.cloudDensity.@PrefixText"), Arrays.asList(
 										//cloud common density
 										entryBuilder
-												.startIntSlider(Component.translatable("text.sfcr.option.cloudDensity")
+												.startIntSlider(t("option.cloudDensity")
 														, CONFIG.getCloudDensityPercent()
 														,0
 														,100)
 												.setDefaultValue(25)
-												.setTextGetter(value -> Component.nullToEmpty(value + "%"))
+												.setTextGetter(value -> p(value + "%"))
 												.setSaveConsumer(CONFIG::setCloudDensityPercent)
 												.build(),
 										//rain density
 										entryBuilder
-												.startIntSlider(Component.translatable("text.sfcr.option.rainDensity")
+												.startIntSlider(t("option.rainDensity")
 														, CONFIG.getRainDensityPercent()
 														,0
 														,100)
 												.setDefaultValue(60)
-												.setTextGetter(value -> Component.nullToEmpty(value + "%"))
+												.setTextGetter(value -> p(value + "%"))
 												.setSaveConsumer(CONFIG::setRainDensityPercent)
 												.build(),
 										//thunder density
 										entryBuilder
-												.startIntSlider(Component.translatable("text.sfcr.option.thunderDensity")
+												.startIntSlider(t("option.thunderDensity")
 														, CONFIG.getThunderDensityPercent()
 														,0
 														,100)
 												.setDefaultValue(90)
-												.setTextGetter(value -> Component.nullToEmpty(value + "%"))
+												.setTextGetter(value -> p(value + "%"))
 												.setSaveConsumer(CONFIG::setThunderDensityPercent)
 												.build(),
 										//night density
 										entryBuilder
-												.startIntSlider(Component.translatable("text.sfcr.option.densityAtNight"),
+												.startIntSlider(t("option.densityAtNight"),
 														(int) (CONFIG.getDensityAtNight() * 10),
 														0,
 														10)
 												.setDefaultValue(7)
-												.setTextGetter(value -> Component.nullToEmpty(value * 10 + "%"))
+												.setTextGetter(value -> p(value * 10 + "%"))
 												.setSaveConsumer(value -> CONFIG.setDensityAtNight(value / 10f))
 												.build(),
 										//weather pre-detect time
 										entryBuilder
-												.startIntSlider(Component.translatable("text.sfcr.option.weatherPreDetectTime")
+												.startIntSlider(t("option.weatherPreDetectTime")
 														, CONFIG.getWeatherPreDetectTime()
 														,0
 														,30)
 												.setDefaultValue(5)
 												.setTextGetter(value -> value == 0 ?
-														Component.translatable("text.sfcr.disabled") :
-														Component.translatable("text.sfcr.second", value)
+														t("disabled") :
+														t("second", value)
 												)
-												.setTooltip(Component.translatable("text.sfcr.option.weatherPreDetectTime.@Tooltip"))
+												.setTooltip(t("option.weatherPreDetectTime.@Tooltip"))
 												.setSaveConsumer(CONFIG::setWeatherPreDetectTime)
 												.build(),
 										//cloud refresh speed
 										entryBuilder
-												.startEnumSelector(Component.translatable("text.sfcr.option.cloudRefreshSpeed")
+												.startEnumSelector(t("option.cloudRefreshSpeed")
 														, RefreshSpeed.class
 														, CONFIG.getNormalRefreshSpeed())
 												.setDefaultValue(RefreshSpeed.SLOW)
 												.setEnumNameProvider(value -> ((RefreshSpeed) value).getName())
-												.setTooltip(Component.translatable("text.sfcr.option.cloudRefreshSpeed.@Tooltip"))
+												.setTooltip(t("option.cloudRefreshSpeed.@Tooltip"))
 												.setSaveConsumer(CONFIG::setNormalRefreshSpeed)
 												.build(),
 										//weather refresh speed
 										entryBuilder
-												.startEnumSelector(Component.translatable("text.sfcr.option.weatherRefreshSpeed")
+												.startEnumSelector(t("option.weatherRefreshSpeed")
 														, RefreshSpeed.class
 														, CONFIG.getWeatherRefreshSpeed())
 												.setDefaultValue(RefreshSpeed.FAST)
 												.setEnumNameProvider(value -> ((RefreshSpeed) value).getName())
-												.setTooltip(Component.translatable("text.sfcr.option.weatherRefreshSpeed.@Tooltip"))
+												.setTooltip(t("option.weatherRefreshSpeed.@Tooltip"))
 												.setSaveConsumer(CONFIG::setWeatherRefreshSpeed)
 												.build(),
 										//density changing speed
 										entryBuilder
-												.startEnumSelector(Component.translatable("text.sfcr.option.densityChangingSpeed")
+												.startEnumSelector(t("option.densityChangingSpeed")
 														, RefreshSpeed.class
 														, CONFIG.getDensityChangingSpeed())
 												.setDefaultValue(RefreshSpeed.SLOW)
 												.setEnumNameProvider(value -> ((RefreshSpeed) value).getName())
-												.setTooltip(Component.translatable("text.sfcr.option.densityChangingSpeed.@Tooltip"))
+												.setTooltip(t("option.densityChangingSpeed.@Tooltip"))
 												.setSaveConsumer(CONFIG::setDensityChangingSpeed)
 												.build(),
 										//smooth change
 										entryBuilder
-												.startBooleanToggle(Component.translatable("text.sfcr.option.enableSmoothChange")
+												.startBooleanToggle(t("option.enableSmoothChange")
 														, CONFIG.isEnableSmoothChange())
 												.setDefaultValue(false)
-												.setTooltip(Component.translatable("text.sfcr.option.enableSmoothChange.@Tooltip"))
+												.setTooltip(t("option.enableSmoothChange.@Tooltip"))
 												.setSaveConsumer(CONFIG::setEnableSmoothChange)
 												.setRequirement(Requirement.isTrue(debug))
 												.build()
@@ -411,54 +414,54 @@ public class ConfigScreen {
 								.build())
 						//biome group
 						.addEntry(entryBuilder
-								.startSubCategory(Component.translatable("text.autoconfig.sfcr.option.precipitationDensity.@PrefixText"), Arrays.asList(
+								.startSubCategory(t("option.precipitationDensity.@PrefixText"), Arrays.asList(
 										//snow
 										entryBuilder
-												.startIntSlider(Component.translatable("text.autoconfig.sfcr.option.snowDensity")
+												.startIntSlider(t("option.snowDensity")
 														, CONFIG.getSnowDensity()
 														,0
 														,100)
 												.setDefaultValue(60)
-												.setTextGetter(value -> Component.nullToEmpty(value + "%"))
+												.setTextGetter(value -> p(value + "%"))
 												.setSaveConsumer(CONFIG::setSnowDensity)
 												.build(),
 										//rain
 										entryBuilder
-												.startIntSlider(Component.translatable("text.autoconfig.sfcr.option.rainPrecipitationDensity")
+												.startIntSlider(t("option.rainPrecipitationDensity")
 														, CONFIG.getRainDensity()
 														,0
 														,100)
 												.setDefaultValue(90)
-												.setTextGetter(value -> Component.nullToEmpty(value + "%"))
+												.setTextGetter(value -> p(value + "%"))
 												.setSaveConsumer(CONFIG::setRainDensity)
 												.build(),
 										//none
 										entryBuilder
-												.startIntSlider(Component.translatable("text.autoconfig.sfcr.option.noneDensity")
+												.startIntSlider(t("option.noneDensity")
 														, CONFIG.getNoneDensity()
 														,0
 														,100)
 												.setDefaultValue(0)
-												.setTextGetter(value -> Component.nullToEmpty(value + "%"))
+												.setTextGetter(value -> p(value + "%"))
 												.setSaveConsumer(CONFIG::setNoneDensity)
 												.build(),
 										//biome density affect by chunk
 										isBiomeChunk,
 										//biome density detect loaded chunk
 										entryBuilder
-												.startBooleanToggle(Component.translatable("text.sfcr.option.isBiomeDensityUseLoadedChunk")
+												.startBooleanToggle(t("option.isBiomeDensityUseLoadedChunk")
 														, CONFIG.isBiomeUseLoadedChunk())
 												.setDefaultValue(false)
-												.setTooltip(Component.translatable("text.sfcr.option.isBiomeDensityUseLoadedChunk.@Tooltip"))
+												.setTooltip(t("option.isBiomeDensityUseLoadedChunk.@Tooltip"))
 												.setSaveConsumer(CONFIG::setBiomeUseLoadedChunk)
 												.setDisplayRequirement(Requirement.isTrue(isBiomeChunk))
 												.build(),
 										//biome filter
 										entryBuilder
-												.startStrList(Component.translatable("text.sfcr.option.biomeFilter")
+												.startStrList(t("option.biomeFilter")
 														, CONFIG.getBiomeFilterList())
 												.setDefaultValue(Config.DEF_BIOME_FILTER_LIST)
-												.setTooltip(Component.translatable("text.sfcr.option.biomeFilter.@Tooltip"))
+												.setTooltip(t("option.biomeFilter.@Tooltip"))
 												.setSaveConsumer(CONFIG::setBiomeFilterList)
 												.build()
 								))
@@ -466,36 +469,36 @@ public class ConfigScreen {
 								.setDisplayRequirement(Requirement.isTrue(enableDynamic))
 								.build())
 				)
-				.setFallbackCategory(builder.getOrCreateCategory(Component.translatable("text.sfcr.category.compat"))
+				.setFallbackCategory(builder.getOrCreateCategory(t("category.compat"))
 						//NO CLOUD NO RAIN
 						.addEntry(ncnr)
 						//NO CLOUD NO RAIN logically
 						.addEntry(entryBuilder
-								.startBooleanToggle(Component.translatable("text.sfcr.option.cloudRainLogically"),
+								.startBooleanToggle(t("option.cloudRainLogically"),
 										CONFIG.isCloudRainLogically())
 								.setDefaultValue(false)
-								.setTooltip(Component.translatable("text.sfcr.option.cloudRainLogically.@Tooltip"))
+								.setTooltip(t("option.cloudRainLogically.@Tooltip"))
 								.setSaveConsumer(CONFIG::setCloudRainLogically)
 								.setDisplayRequirement(Requirement.isTrue(ncnr))
 								.setRequirement(Requirement.isTrue(enableServer))
 								.build())
 						//particle rain
 						.addEntry(entryBuilder
-								.startBooleanToggle(Component.translatable("text.sfcr.option.particleRainCompat"),
+								.startBooleanToggle(t("option.particleRainCompat"),
 										CONFIG.isEnableParticleRainCompat())
 								.setDefaultValue(false)
-								.setTooltip(Component.translatable("text.sfcr.option.particleRainCompat.@Tooltip"))
+								.setTooltip(t("option.particleRainCompat.@Tooltip"))
 								.setSaveConsumer(CONFIG::setEnableParticleRainCompat)
 								.setDisplayRequirement(Requirement.isTrue(ncnr))
-								.setRequirement(Requirement.isTrue(() -> Client.isParticleRainLoaded))
+								.setRequirement(Requirement.isTrue(() -> AbstractPlatform.getInstance().isParticleRainLoaded()))
 								.build()
 						)
 						//custom dimension
 						.addEntry(entryBuilder
-								.startTextDescription(Component.translatable("text.sfcr.option.dimensionCompat.@PrefixText",
+								.startTextDescription(t("option.dimensionCompat.@PrefixText",
 										(Client.isCustomDimensionConfig ? "§a" : "§c") + dimensionId
 								))
-								.setTooltip(Component.translatable("text.sfcr.option.dimensionCompat.@Tooltip"))
+								.setTooltip(t("option.dimensionCompat.@Tooltip"))
 								.build())
 						//delete config after quit
 						.addEntry(deleteAfterQuit)
@@ -503,26 +506,26 @@ public class ConfigScreen {
 						.addEntry(dhCompat)
 						//distant horizons renderdistance
 						.addEntry(entryBuilder
-								.startIntSlider(Component.translatable("text.sfcr.option.DHCompat.enhanceDistance"),
+								.startIntSlider(t("option.DHCompat.enhanceDistance"),
 										(int) (CONFIG.getDhRenderRangeMultiplier() * 10),
 										10,
 										40)
 								.setDefaultValue(10)
-								.setTextGetter(value -> Component.nullToEmpty(value / 10F + "x"))
-								.setTooltip(Component.translatable("text.sfcr.option.DHCompat.enhanceDistance.@Tooltip"))
+								.setTextGetter(value -> p(value / 10F + "x"))
+								.setTooltip(t("option.DHCompat.enhanceDistance.@Tooltip"))
 								.setDisplayRequirement(Requirement.isTrue(dhCompat))
 								.setSaveConsumer(value -> CONFIG.setDhRenderRangeMultiplier(value / 10F))
 								.build())
 						.addEntry(entryBuilder
-								.startBooleanToggle(Component.translatable("text.sfcr.option.isThreadifyDHRemesh"),
+								.startBooleanToggle(t("option.isThreadifyDHRemesh"),
 										CONFIG.isThreadifyDHRemesh())
-								.setTooltip(Component.translatable("text.sfcr.option.isThreadifyDHRemesh.@Tooltip"))
+								.setTooltip(t("option.isThreadifyDHRemesh.@Tooltip"))
 								.setSaveConsumer(CONFIG::setThreadifyDHRemesh)
 								.setDisplayRequirement(Requirement.isTrue(dhCompat))
 								.build())
 						//seasons
 						.addEntry(entryBuilder
-								.startStrList(Component.translatable("text.sfcr.option.seasonCompat", Common.seasonHandler != null ?
+								.startStrList(t("option.seasonCompat", Common.seasonHandler != null ?
 												Common.seasonHandler.getClass().getSimpleName() :
 												"§4null"
 										),
@@ -530,13 +533,13 @@ public class ConfigScreen {
 								.setDefaultValue(SharedConfig.DEF_SEASON_DENSITY_MAP)
 								.setInsertButtonEnabled(false)
 								.setDeleteButtonEnabled(false)
-								.setTooltip(Component.translatable("text.sfcr.option.seasonCompat.@Tooltip"))
+								.setTooltip(t("option.seasonCompat.@Tooltip"))
 								.setSaveConsumer(CONFIG::setSeasonDensityPercentMap)
 								.setErrorSupplier(str -> {
 									try {
 										Common.seasonHandler.castStringToDensityMap(str.get(0));
 									} catch (IllegalArgumentException e) {
-										return Optional.of(Component.nullToEmpty(e.getLocalizedMessage()));
+										return Optional.of(p(e.getLocalizedMessage()));
 									} catch (Exception ignored) {}
 									return Optional.empty();
 								})

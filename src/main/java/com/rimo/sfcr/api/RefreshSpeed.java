@@ -2,12 +2,16 @@ package com.rimo.sfcr.api;
 
 import net.minecraft.network.chat.Component;
 
+import static com.rimo.sfcr.VersionUtil.t;
+
 public enum RefreshSpeed {
-	VERY_SLOW(40, Component.translatable("text.sfcr.enum.cloudRefreshSpeed.VERY_SLOW")),
-	SLOW(30, Component.translatable("text.sfcr.enum.cloudRefreshSpeed.SLOW")),
-	NORMAL(20, Component.translatable("text.sfcr.enum.cloudRefreshSpeed.NORMAL")),
-	FAST(10, Component.translatable("text.sfcr.enum.cloudRefreshSpeed.FAST")),
-	VERY_FAST(5, Component.translatable("text.sfcr.enum.cloudRefreshSpeed.VERY_FAST"));
+	// keys resolve to text.sfcr.enum.cloudRefreshSpeed.* — VersionUtil#t is a trivial static method,
+	// so evaluating it here cannot pull any client-only class into this enum's initialization.
+	VERY_SLOW(40, t("enum.cloudRefreshSpeed.VERY_SLOW")),
+	SLOW(30, t("enum.cloudRefreshSpeed.SLOW")),
+	NORMAL(20, t("enum.cloudRefreshSpeed.NORMAL")),
+	FAST(10, t("enum.cloudRefreshSpeed.FAST")),
+	VERY_FAST(5, t("enum.cloudRefreshSpeed.VERY_FAST"));
 
 	private final int value;
 	private final Component name;

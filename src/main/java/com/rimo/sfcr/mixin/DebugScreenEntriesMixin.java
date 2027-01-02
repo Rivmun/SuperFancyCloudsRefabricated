@@ -37,7 +37,7 @@ public class DebugScreenEntriesMixin {
 	private static void sfcr$registerDebugEntryBootstrap(WritableRegistry<DebugScreenEntry> registry, CallbackInfo ci) {
 		// Evaluate the debug text lazily inside display() so heavy mod statics
 		// (Client/RENDERER/DATA) are not pulled in during the early bootstrap phase,
-		// before loader entrypoints have assigned PlatformUtil.PLATFORM.
+		// before the loader entrypoint has constructed its AbstractPlatform implementation.
 		Registry.register(registry, sfcr$KEY, (displayer, level, levelChunk, levelChunk2) -> displayer.addToGroup(sfcr$GROUP, List.of(
 				renderer.getDebugString(),
 				DENSITY_DATA.getDebugString(),

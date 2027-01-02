@@ -9,6 +9,7 @@ import com.rimo.sfcr.core.Renderer;
 import com.rimo.sfcr.core.RendererDHCompat;
 import com.rimo.sfcr.event.EventClient;
 import com.rimo.sfcr.event.WeatherBroadcastListener;
+import com.rimo.sfcr.loaders.AbstractPlatform;
 import com.rimo.sfcr.network.NetworkClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.server.level.ServerLevel;
@@ -20,8 +21,6 @@ import static com.rimo.sfcr.Common.*;
 import static com.rimo.sfcr.PlatformUtil.PLATFORM;
 
 public class Client {
-	public static final boolean isDistantHorizonsLoaded = PLATFORM.isModLoaded("distanthorizons");
-	public static final boolean isParticleRainLoaded = PLATFORM.isModLoaded("particlerain");
 	/**
 	 * We cannot detect whether Iris is using vanilla clouds or not in accuracy, because our injected shader was lies beside
 	 * shaderpack's cloudpipeline in a same file after iris transformer. Our injector always inject when Iris.reload() invoked.<br>
@@ -66,10 +65,10 @@ public class Client {
 	}
 
 	@SuppressWarnings({"unchecked", "rawtypes"})
-	public static void registerClientCommands(CommandDispatcher<?> dispatcher) {
+	public static void registerCommands(CommandDispatcher<?> dispatcher) {
 		((CommandDispatcher) dispatcher).register(LiteralArgumentBuilder.literal(Common.MOD_ID + "config").executes(context -> {
 			Minecraft client = Minecraft.getInstance();
-			if (PLATFORM.isModLoaded(PLATFORM.getClothID())) {
+			if (AbstractPlatform.getInstance().isClothLoaded()) {
 				// CAUTION: use .execute() instead of directly setScreen, otherwise screen will be instantly wipeout on Fabric when chatbox closed.
 				client.execute(() -> {
 					//? if >= 26.2 {

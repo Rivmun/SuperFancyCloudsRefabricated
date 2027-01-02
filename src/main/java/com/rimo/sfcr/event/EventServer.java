@@ -2,6 +2,7 @@ package com.rimo.sfcr.event;
 
 import com.rimo.sfcr.api.ApiDebug;
 import com.rimo.sfcr.core.DimensionCache;
+import com.rimo.sfcr.loaders.AbstractPlatform;
 import com.rimo.sfcr.mixin.Plugin;
 import com.rimo.sfcr.network.WeatherPayload;
 import net.minecraft.server.MinecraftServer;
@@ -9,11 +10,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
 import static com.rimo.sfcr.Common.*;
-import static com.rimo.sfcr.PlatformUtil.PLATFORM;
 
 public final class EventServer {
 	public void onPlayerJoin(ServerPlayer player) {
-		if (PLATFORM.canReceive(player, WeatherPayload.TYPE)) {
+		if (AbstractPlatform.getInstance().canReceive(player, WeatherPayload.TYPE)) {
 			NETWORK.addPlayer(player);
 		} else {
 			return;

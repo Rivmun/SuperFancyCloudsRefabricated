@@ -6,6 +6,7 @@ import com.google.gson.JsonParseException;
 import com.google.gson.JsonSyntaxException;
 import com.rimo.sfcr.Common;
 import com.rimo.sfcr.api.RefreshSpeed;
+import com.rimo.sfcr.loaders.AbstractPlatform;
 import net.minecraft.core.Holder;
 import net.minecraft.tags.TagKey;
 import net.minecraft.resources.Identifier;
@@ -24,7 +25,6 @@ import java.util.Arrays;
 import java.util.List;
 
 import static com.rimo.sfcr.Common.MOD_ID;
-import static com.rimo.sfcr.PlatformUtil.PLATFORM;
 
 public class SharedConfig implements com.rimo.sfcr.api.ISharedConfig {
 	protected static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
@@ -233,7 +233,7 @@ public class SharedConfig implements com.rimo.sfcr.api.ISharedConfig {
 	/**
 	 * It must be {@code .minecraft/config/sfcr/sfcr.json} in normally.
 	 */
-	private static final Path DEFAULT_PATH = PLATFORM.getConfigFolder().resolve(MOD_ID).resolve(MOD_ID + ".json");
+	private static final Path DEFAULT_PATH = AbstractPlatform.getInstance().getConfigFolder().resolve(MOD_ID).resolve(MOD_ID + ".json");
 	public static final Identifier OVERWORLD = LevelStem.OVERWORLD.identifier();
 
 	/**

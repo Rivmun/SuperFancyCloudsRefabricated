@@ -1,8 +1,8 @@
 package com.rimo.sfcr.config;
 
 import com.google.gson.JsonSyntaxException;
-import com.rimo.sfcr.Client;
 import com.rimo.sfcr.Common;
+import com.rimo.sfcr.loaders.AbstractPlatform;
 
 import java.io.BufferedReader;
 import java.nio.file.Path;
@@ -55,7 +55,7 @@ public final class Config extends SharedConfig {
 	public float getCullRadianMultiplier() {return cullRadianMultiplier;}
 	public int getRebuildInterval() {return rebuildInterval;}
 	public boolean isEnableSmoothChange() {return enableSmoothChange;}
-	public boolean isEnableDHCompat() {return isEnableDHCompat && Client.isDistantHorizonsLoaded;}
+	public boolean isEnableDHCompat() {return isEnableDHCompat && AbstractPlatform.getInstance().isDistantHorizonsLoaded();}
 	public float getDhRenderRangeMultiplier() {return dhRenderRangeMultiplier;}
 	public boolean isThreadifyDHRemesh() {return isThreadifyDHRemesh;}
 	public boolean isEnableParticleRainCompat() {return isEnableParticleRainCompat && isEnableRender();}
@@ -68,7 +68,7 @@ public final class Config extends SharedConfig {
 	public void setCullRadianMultiplier(float value) {cullRadianMultiplier = value;}
 	public void setRebuildInterval(int value) {rebuildInterval = value;}
 	public void setEnableSmoothChange(boolean isEnable) {enableSmoothChange = isEnable;}
-	public void setEnableDHCompat(boolean enableDHCompat) {isEnableDHCompat = enableDHCompat && Client.isDistantHorizonsLoaded;}
+	public void setEnableDHCompat(boolean enableDHCompat) {isEnableDHCompat = enableDHCompat && AbstractPlatform.getInstance().isDistantHorizonsLoaded();}
 	public void setDhRenderRangeMultiplier(float value) {dhRenderRangeMultiplier = value;}
 	public void setThreadifyDHRemesh(boolean enable) {isThreadifyDHRemesh = enable;}
 	public void setEnableParticleRainCompat(boolean enable) {isEnableParticleRainCompat = enable && isEnableCloudRain;}

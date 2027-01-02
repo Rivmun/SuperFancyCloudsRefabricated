@@ -4,8 +4,8 @@ package com.rimo.sfcr.loaders.fabric;
 import com.rimo.sfcr.api.SfcrApi;
 import com.rimo.sfcr.Client;
 import com.rimo.sfcr.Common;
-import com.rimo.sfcr.PlatformUtil;
 import com.rimo.sfcr.DedicatedServer;
+import com.rimo.sfcr.loaders.AbstractPlatform;
 import com.rimo.sfcr.network.DimensionPayload;
 import com.rimo.sfcr.network.UploadRequestPayload;
 import com.rimo.sfcr.network.WeatherPayload;
@@ -32,40 +32,43 @@ import net.minecraft.server.level.ServerPlayer;
 
 import java.nio.file.Path;
 
-public class Platform implements ModInitializer {
+public class Platform extends AbstractPlatform implements ModInitializer {
+	@Override
+	public boolean isDedicatedServer() {
+		return FabricLoader.getInstance().getEnvironmentType() == EnvType.SERVER;
+	}
+	@Override
+	public boolean isFabric() {
+		return true;
+	}
+	@Override
+	public boolean isModLoaded(String id) {
+		return FabricLoader.getInstance().isModLoaded(id);
+	}
+	@Override
+	public Path getConfigFolder() {
+		return FabricLoader.getInstance().getConfigDir();
+	}
+	@Override
+	protected String getClothID() {
+		return "cloth-config2";
+	}
+	@Override
+	public boolean canReceive(ServerPlayer player, CustomPacketPayload.Type<?> type) {
+		return ServerPlayNetworking.canSend(player, type);
+	}
+	@Override
+	public void sendToPlayer(ServerPlayer player, CustomPacketPayload payload) {
+		ServerPlayNetworking.send(player, payload);
+	}
+	@Environment(EnvType.CLIENT)
+	@Override
+	public void sendToServer(CustomPacketPayload payload) {
+		ClientPlayNetworking.send(payload);
+	}
+
 	@Override
 	public void onInitialize() {
-		PlatformUtil.PLATFORM = new PlatformUtil.IPlatform() {
-			@Override
-			public boolean canReceive(ServerPlayer player, CustomPacketPayload.Type<?> type) {
-				return ServerPlayNetworking.canSend(player, type);
-			}
-			@Override
-			public void sendToPlayer(ServerPlayer player, CustomPacketPayload payload) {
-				ServerPlayNetworking.send(player, payload);
-			}
-			@Environment(EnvType.CLIENT)
-			@Override
-			public void sendToServer(CustomPacketPayload payload) {
-				ClientPlayNetworking.send(payload);
-			}
-			@Override
-			public boolean isModLoaded(String id) {
-				return FabricLoader.getInstance().isModLoaded(id);
-			}
-			@Override
-			public Path getConfigFolder() {
-				return FabricLoader.getInstance().getConfigDir();
-			}
-			@Override
-			public boolean isFabric() {
-				return true;
-			}
-			@Override
-			public String getClothID() {
-				return "cloth-config2";
-			}
-		};
 		SfcrApi.getInstance();
 		Common.init();
 
@@ -99,7 +102,7 @@ public class Platform implements ModInitializer {
 		public void onInitializeClient() {
 			ClientLifecycleEvents.CLIENT_STARTED.register(client -> Client.init());
 			ClientCommandRegistrationCallback.EVENT.register((dispatcher, context) -> {
-					Client.registerClientCommands(dispatcher);
+					Client.registerCommands(dispatcher);
 			});
 			ClientPlayNetworking.registerGlobalReceiver(WeatherPayload.TYPE, (payload, context) ->
 					Client.NETWORK.handleWeatherPayload(payload)
@@ -125,7 +128,7 @@ public class Platform implements ModInitializer {
 		@Environment(EnvType.SERVER)
 		public void onInitializeServer() {
 			CommandRegistrationCallback.EVENT.register((dispatcher, context, env) ->
-					DedicatedServer.registerCommand(dispatcher)
+					DedicatedServer.registerCommands(dispatcher)
 			);
 			ServerPlayNetworking.registerGlobalReceiver(DimensionPayload.TYPE, (payload, context) ->
 					DedicatedServer.handleDimensionPayload(payload, context.player())

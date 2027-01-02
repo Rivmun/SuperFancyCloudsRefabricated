@@ -5,6 +5,7 @@ import java.util.function.Consumer;
 
 import com.rimo.sfcr.Client;
 import com.rimo.sfcr.Common;
+import com.rimo.sfcr.loaders.AbstractPlatform;
 import net.minecraft.server.MinecraftServer;
 
 /**
@@ -46,7 +47,8 @@ public interface IWeatherBroadcast {
 	/**
 	 * Registers a client-side event trigger fired on every received {@code WeatherPayload}.
 	 * The server only sends that payload when its built-in prediction changes, so each push means "weather about to change".
-	 * Runs on the client thread.
+	 * Runs on the client thread. On a dedicated server it is rejected with warning (the payload never arrives
+	 * there); use {@link #registerBroadcast(BiConsumer, int)} for server-side triggers instead.
 	 */
 	void registerBroadcastListener(Consumer<Weather> listener);
 
@@ -73,10 +75,29 @@ public interface IWeatherBroadcast {
 			return Common.WEATHER_BROADCAST.unregister(listener);
 		}
 
-
 		@Override
 		public void registerBroadcastListener(Consumer<Weather> listener) {
+			if (AbstractPlatform.getInstance().isDedicatedServer()) {
+				rejectOnDedicatedServer();
+				return;
+			}
 			Client.WEATHER_BROADCAST_LISTENER.addListener(listener);
+		}
+
+		// log out the call stacks for other developer who register client trigger on dedicated server.
+		private static void rejectOnDedicatedServer() {
+			StringBuilder str = new StringBuilder();
+			int shown = 0;
+			for (StackTraceElement e : Thread.currentThread().getStackTrace()) {
+				if (e.getClassName().startsWith("com.rimo.sfcr."))  // drop our own stack...
+					continue;
+				str.append("\n    ").append(e);
+				if (++shown == 5)
+					break;
+			}
+			Common.LOGGER.warn("{} refuse registerBroadcastListener() on a dedicated server - WeatherPayload never arrives here, " +
+					"so this trigger would never fire. If you're developer, please check your call below and use " +
+					"registerBroadcast(server, weather, horizonSeconds) instead, call from {}", Common.MOD_ID, str);
 		}
 
 		@Override

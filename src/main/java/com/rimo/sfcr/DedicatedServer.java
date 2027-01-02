@@ -4,6 +4,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.rimo.sfcr.api.ApiDebug;
 import com.rimo.sfcr.config.SharedConfig;
+import com.rimo.sfcr.loaders.AbstractPlatform;
 import com.rimo.sfcr.network.DimensionPayload;
 import com.rimo.sfcr.network.UploadRequestPayload;
 import net.minecraft.commands.CommandSourceStack;
@@ -14,12 +15,11 @@ import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.entity.player.Player;
 
 import static com.rimo.sfcr.Common.*;
-import static com.rimo.sfcr.PlatformUtil.PLATFORM;
 import static net.minecraft.commands.Commands.argument;
 import static net.minecraft.commands.Commands.literal;
 
 public class DedicatedServer {
-	public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
+	public static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
 		dispatcher.register(literal(MOD_ID)
 				.then(literal("help")
 						.requires(source -> source.permissions().hasPermission(Permissions.COMMANDS_GAMEMASTER))
@@ -113,18 +113,20 @@ public class DedicatedServer {
 								return 1;
 							}
 							if (! NETWORK.hasPlayer(player)) {
-								VersionUtil.sendSystemMessage(context, "§4[SFCRe] You may install SFCR first!");
+								VersionUtil.sendSystemMessage(context, "§4[SFCRe] You need to install SFCR first!");
 								return 1;
 							}
-							PLATFORM.sendToPlayer(player, new UploadRequestPayload());
+							AbstractPlatform.getInstance().sendToPlayer(player, new UploadRequestPayload());
 							return 1;
 						})
 				)
 		);
 	}
 
-	// Shared Config Receiver
-	// allows server can get a new dimension config uploaded by player
+	/**
+	 * Shared Config Receiver<br>
+	 * allows server can get a new dimension config uploaded by player
+	 */
 	public static void handleDimensionPayload(DimensionPayload payload, Player player) {
 		Identifier id = payload.id();
 		SharedConfig config = payload.config();

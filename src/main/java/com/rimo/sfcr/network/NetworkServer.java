@@ -3,6 +3,7 @@ package com.rimo.sfcr.network;
 import com.rimo.sfcr.api.Weather;
 import com.rimo.sfcr.config.SharedConfig;
 import com.rimo.sfcr.core.DimensionCache;
+import com.rimo.sfcr.loaders.AbstractPlatform;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -14,20 +15,26 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 import static com.rimo.sfcr.Common.*;
-import static com.rimo.sfcr.PlatformUtil.PLATFORM;
 
 public final class NetworkServer {
 	private final Set<UUID> playerWithSfcr = ConcurrentHashMap.newKeySet();
-	public void addPlayer(ServerPlayer player) {playerWithSfcr.add(player.getUUID());}
-	public void removePlayer(ServerPlayer player) {playerWithSfcr.remove(player.getUUID());}
-	public boolean hasPlayer(ServerPlayer player) {return playerWithSfcr.contains(player.getUUID());}
+
+	public void addPlayer(ServerPlayer player) {
+		playerWithSfcr.add(player.getUUID());
+	}
+	public void removePlayer(ServerPlayer player) {
+		playerWithSfcr.remove(player.getUUID());
+	}
+	public boolean hasPlayer(ServerPlayer player) {
+		return playerWithSfcr.contains(player.getUUID());
+	}
 
 	/** Broadcast a predicted {@link Weather} to all SFCR-capable players; called by Data's built-in broadcast trigger. */
 	public void sendWeatherPayload(MinecraftServer server, Weather weather) {
 		if (! CONFIG.isEnableServer())
 			return;
 		playerWithSfcr.forEach(uuid ->
-				PLATFORM.sendToPlayer(server.getPlayerList().getPlayer(uuid), new WeatherPayload(weather))
+				AbstractPlatform.getInstance().sendToPlayer(server.getPlayerList().getPlayer(uuid), new WeatherPayload(weather))
 		);
 		if (CONFIG.isEnableDebug())
 			LOGGER.info("{} broadcast next weather: {}", MOD_ID, weather);
@@ -46,7 +53,7 @@ public final class NetworkServer {
 		Identifier id = level.dimension().identifier();
 		DimensionCache.DimensionData data = DIMENSION.getDimensionData(level);
 		SharedConfig config = data.config() == CONFIG && ! id.equals(SharedConfig.OVERWORLD) ? null : data.config();
-		PLATFORM.sendToPlayer(player, new DimensionPayload(
+		AbstractPlatform.getInstance().sendToPlayer(player, new DimensionPayload(
 				id,
 				config,
 				getSeed(level)

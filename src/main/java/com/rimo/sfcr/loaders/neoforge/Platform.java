@@ -5,7 +5,7 @@ import com.rimo.sfcr.api.SfcrApi;
 import com.rimo.sfcr.Client;
 import com.rimo.sfcr.Common;
 import com.rimo.sfcr.DedicatedServer;
-import com.rimo.sfcr.PlatformUtil;
+import com.rimo.sfcr.loaders.AbstractPlatform;
 import com.rimo.sfcr.network.DimensionPayload;
 import com.rimo.sfcr.network.UploadRequestPayload;
 import com.rimo.sfcr.network.WeatherPayload;
@@ -22,6 +22,7 @@ import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.fml.loading.FMLPaths;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
@@ -42,42 +43,42 @@ import java.nio.file.Path;
 
 @Mod(Common.MOD_ID)
 @EventBusSubscriber(modid = Common.MOD_ID)
-public class Platform {
+public class Platform extends AbstractPlatform {
 	public Platform() {
-		PlatformUtil.PLATFORM = new PlatformUtil.IPlatform() {
-			@Override
-			public boolean canReceive(ServerPlayer player, CustomPacketPayload.Type<?> type) {
-				return player.connection.hasChannel(type);
-			}
-			@Override
-			public void sendToPlayer(ServerPlayer player, CustomPacketPayload payload) {
-				PacketDistributor.sendToPlayer(player, payload);
-			}
-			@OnlyIn(Dist.CLIENT)
-			@Override
-			public void sendToServer(CustomPacketPayload payload) {
-				ClientPacketDistributor.sendToServer(payload);
-			}
-			@Override
-			public boolean isModLoaded(String id) {
-				return ModList.get().isLoaded(id);
-			}
-			@Override
-			public Path getConfigFolder() {
-				return FMLPaths.CONFIGDIR.get();
-			}
-			@Override
-			public boolean isFabric() {
-				return false;
-			}
-			@Override
-			public String getClothID() {
-				return "cloth_config";
-			}
-		};
 		SfcrApi.getInstance();
 		Common.init();
 	}
+
+	@Override
+	public boolean isDedicatedServer() {
+		return FMLEnvironment.getDist() == Dist.DEDICATED_SERVER;
+	}
+	@Override
+	public boolean isModLoaded(String id) {
+		return ModList.get().isLoaded(id);
+	}
+	@Override
+	public Path getConfigFolder() {
+		return FMLPaths.CONFIGDIR.get();
+	}
+	@Override
+	protected String getClothID() {
+		return "cloth_config";
+	}
+	@Override
+	public boolean canReceive(ServerPlayer player, CustomPacketPayload.Type<?> type) {
+		return player.connection.hasChannel(type);
+	}
+	@Override
+	public void sendToPlayer(ServerPlayer player, CustomPacketPayload payload) {
+		PacketDistributor.sendToPlayer(player, payload);
+	}
+	@OnlyIn(Dist.CLIENT)
+	@Override
+	public void sendToServer(CustomPacketPayload payload) {
+		ClientPacketDistributor.sendToServer(payload);
+	}
+
 	@SubscribeEvent
 	public static void registerPayloadType(RegisterPayloadHandlersEvent event) {
 		final PayloadRegistrar registrar = event.registrar("1");
@@ -141,7 +142,7 @@ public class Platform {
 		}
 		@SubscribeEvent
 		public static void registerCommand(RegisterClientCommandsEvent event) {
-			Client.registerClientCommands(event.getDispatcher());
+			Client.registerCommands(event.getDispatcher());
 		}
 		@SubscribeEvent
 		public static void registerPayload(RegisterPayloadHandlersEvent event) {
@@ -189,7 +190,7 @@ public class Platform {
 		}
 		@SubscribeEvent
 		public static void registerCommand(RegisterCommandsEvent event) {
-			DedicatedServer.registerCommand(event.getDispatcher());
+			DedicatedServer.registerCommands(event.getDispatcher());
 		}
 	}
 }

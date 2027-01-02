@@ -4,13 +4,13 @@ import com.rimo.sfcr.api.Weather;
 import com.rimo.sfcr.config.Config;
 import com.rimo.sfcr.config.SharedConfig;
 import com.rimo.sfcr.core.Renderer;
+import com.rimo.sfcr.loaders.AbstractPlatform;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.Level;
 
 import static com.rimo.sfcr.Common.*;
 import static com.rimo.sfcr.Client.*;
-import static com.rimo.sfcr.PlatformUtil.PLATFORM;
 
 public final class NetworkClient {
 	public void handleDimensionPayload(DimensionPayload payload) {
@@ -47,7 +47,7 @@ public final class NetworkClient {
 		if (level == null)
 			return;
 		Identifier name = level.dimension().identifier();
-		PLATFORM.sendToServer(new DimensionPayload(
+		AbstractPlatform.getInstance().sendToServer(new DimensionPayload(
 				name,
 				new SharedConfig(name).set(CONFIG),
 				0L
